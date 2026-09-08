@@ -1,0 +1,31 @@
+name: Match Alerts
+
+on:
+  # WIB (UTC+7) 19:00-03:00 == UTC 12:00-20:00 (same UTC calendar day).
+  # Two cron lines are needed because a single hour-range cron can't express
+  # "every 15 min from 12:00 up to and including exactly 20:00".
+  schedule:
+    - cron: "*/15 12-19 * * *"   # 12:00, 12:15, ... 19:45 UTC -> 19:00 ... 02:45 WIB
+    - cron: "0 20 * * *"         # 20:00 UTC -> 03:00 WIB (the last slot)
+  workflow_dispatch: {}          # lets you trigger it manually from the Actions tab
+
+jobs:
+  send-alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install gspread google-auth requests
+
+      - name: Run alert script
+        env:
+          GOOGLE_CREDS: ${{ secrets.GOOGLE_CREDS }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python send_alerts.py
