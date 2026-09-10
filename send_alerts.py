@@ -84,6 +84,9 @@ def load_subscribers(client):
     sheet = client.open_by_url(SUBSCRIBERS_SHEET_URL)
     emails = sheet.worksheet(EMAIL_TAB).get_all_records()
     telegrams = sheet.worksheet(TELEGRAM_TAB).get_all_records()
+    print("Telegram subscribers:")
+    print(telegrams)
+    print("Count:", len(telegrams))
     return emails, telegrams
 
 
