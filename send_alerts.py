@@ -144,11 +144,11 @@ def send_email(to_email, subject, body):
         server.send_message(msg)
 
 
-def send_telegram(chat_id, text):
+def send_telegram(ID Telegram, text):
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    resp = requests.post(url, data={"chat_id": chat_id, "text": text}, timeout=15)
+    resp = requests.post(url, data={"ID Telegram": ID Telegram, "text": text}, timeout=15)
     if resp.status_code != 200:
-        logging.error(f"Telegram send failed for {chat_id}: {resp.text}")
+        logging.error(f"Telegram send failed for {ID Telegram}: {resp.text}")
 
 
 # ==============================
@@ -203,14 +203,14 @@ def main():
                 logging.error(f"  email FAILED -> {email_addr}: {e}")
 
         for sub in telegrams:
-            chat_id = get_field(sub, "Chat ID", "chat_id", "Telegram Chat ID")
-            if not chat_id:
+            ID Telegram = get_field(sub, "Chat ID", "ID Telegram", "Telegram Chat ID")
+            if not ID Telegram:
                 continue
             try:
-                send_telegram(chat_id, body)
-                logging.info(f"  telegram -> {chat_id}")
+                send_telegram(ID Telegram, body)
+                logging.info(f"  telegram -> {ID Telegram}")
             except Exception as e:
-                logging.error(f"  telegram FAILED -> {chat_id}: {e}")
+                logging.error(f"  telegram FAILED -> {ID Telegram}: {e}")
 
         rows_to_log.append([key, home, away, comp, kickoff_str, now.strftime("%d/%m/%Y %H:%M:%S")])
 
