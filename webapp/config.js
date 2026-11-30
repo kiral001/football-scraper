@@ -6,7 +6,8 @@ window.KICKOFF_CONFIG = {
   // Where the app saves "this phone wants alerts for these clubs".
   // Local test: dev_server.py handles /api/subscribe.
   // Online: replace with your Google Apps Script web app URL (see apps_script/Code.gs).
-  SUBSCRIBE_URL: "/api/subscribe",
+  // Local test with dev_server.py: change back to "/api/subscribe".
+  SUBSCRIBE_URL: "https://script.google.com/macros/s/AKfycbyAWXeDDIE5EhxAVwaYK3QjFMOyEfzHMEwlDn7MYqaJDaOKMG2pRGAYDdqmlepitRjZqA/exec",
 
   // "Tonton di" per competition, shown on match cards. Only fill in what you've
   // verified for Indonesia this season; leave a competition out to hide the tag.
