@@ -62,5 +62,5 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Kickoff Alerts web app: http://localhost:{PORT}   (Ctrl+C to stop)")
+    print(f"BallHead web app: http://localhost:{PORT}   (Ctrl+C to stop)")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

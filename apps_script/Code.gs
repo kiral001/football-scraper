@@ -1,5 +1,5 @@
 /**
- * Kickoff Alerts: subscribe endpoint for the web app (free, runs on your Google account).
+ * Football-Head (BallHead app): subscribe endpoint for the web app (free, runs on your Google account).
  * Saves push subscriptions to the `push_subs` tab of the subscribers sheet
  * (same format as push_store.py).
  *
@@ -50,7 +50,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json_({ ok: true, service: "kickoff-alerts subscribe" });
+  return json_({ ok: true, service: "Football-Head subscribe" });
 }
 
 function sheet_() {

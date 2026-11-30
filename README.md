@@ -1,4 +1,6 @@
-# Kickoff Alerts
+# Football-Head
+
+The **BallHead** app (Teman begadang nonton bola) and its alert system.
 
 Free match reminders: OneFootball fixtures → Google Sheets → GitHub Actions →
 Telegram / Gmail, ~15 min before kickoff, only to fans of the two teams.

@@ -351,7 +351,7 @@ def main():
             kickoff_str = kickoff.strftime("%d/%m/%Y %H:%M WIB")
             when = (f"starting in about {int(minutes_until)} minutes!"
                     if minutes_until > 0 else "kicking off now!")
-            subject = f"⚽ Kickoff Alert: {home} vs {away}"
+            subject = f"⚽ BallHead: {home} vs {away}"
             body = f"{home} vs {away} ({comp})\nKicks off at {kickoff_str} - {when}"
 
             logging.info(f"Alerting for {key} ({int(minutes_until)} min out)")
@@ -426,7 +426,7 @@ def test_push():
         raise SystemExit("No push subscribers yet: open the web app and turn notifications on first.")
     latest = max(rows, key=lambda r: datetime.strptime(r["Updated At"], "%d/%m/%Y %H:%M:%S"))
     sub = json.loads(latest["Subscription"])
-    send_push(sub, "⚽ Kickoff Alert (test)",
+    send_push(sub, "⚽ BallHead (test)",
               f"Push works! You follow: {latest.get('Clubs') or 'no clubs yet'}", tag="test")
     logging.info(f"Test push sent to {mask_endpoint(sub['endpoint'])}")
 

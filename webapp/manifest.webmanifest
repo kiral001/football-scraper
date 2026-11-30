@@ -1,6 +1,6 @@
 {
-  "name": "Kickoff: Teman Begadang Nonton Bola",
-  "short_name": "Kickoff",
+  "name": "BallHead: Teman Begadang Nonton Bola",
+  "short_name": "BallHead",
   "description": "Jadwal WIB, notifikasi 15 menit sebelum kick-off, dan info nobar di kotamu.",
   "lang": "id",
   "start_url": "./",

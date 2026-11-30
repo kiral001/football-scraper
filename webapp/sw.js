@@ -1,5 +1,5 @@
 // Service worker: runs in the background, even when the app is closed.
-const CACHE = "kickoff-v2";
+const CACHE = "ballhead-v3";
 const SHELL = ["./", "index.html", "app.js", "config.js", "manifest.webmanifest",
                "icon-192.png", "badge-96.png"];
 
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch { data = { body: e.data && e.data.text() }; }
-  const title = data.title || "Kickoff Alerts";
+  const title = data.title || "BallHead";
   e.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
