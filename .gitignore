@@ -1,0 +1,7 @@
+credentials.json
+fixtures_preview.csv
+*.log
+.env
+__pycache__/
+.venv/
+vapid_keys.json

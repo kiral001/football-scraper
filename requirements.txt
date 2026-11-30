@@ -1,6 +1,7 @@
-selenium
-webdriver-manager
-gspread
-google-auth
 pandas
+selenium>=4.6
+gspread>=5.12
+google-auth
 requests
+truststore
+pywebpush

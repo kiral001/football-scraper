@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kickoff</title>
+  <meta name="description" content="Teman begadang nonton bola: jadwal WIB, notifikasi 15 menit sebelum kick-off, dan info nobar di kotamu.">
+  <meta name="theme-color" content="#070d14">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Kickoff">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    /* Night-first: dark is the default, light follows the phone setting. */
+    :root {
+      --bg: #070d14; --surface: #0e1823; --surface-2: #15222f; --line: #1f2f40;
+      --text: #ebf2f8; --muted: #8b9cb0; --faint: #5f7186;
+      --accent: #22c55e; --accent-ink: #032010; --accent-soft: rgba(34,197,94,.14);
+      --gold: #fbbf24; --gold-soft: rgba(251,191,36,.14);
+      --moon: #a78bfa; --moon-soft: rgba(167,139,250,.14);
+      --danger-soft: rgba(248,113,113,.12); --danger-ink: #fca5a5;
+      --radius: 18px; --nav-h: 64px;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f3f5f7; --surface: #ffffff; --surface-2: #eef1f4; --line: #e0e5ea;
+        --text: #0d1620; --muted: #5a6878; --faint: #8794a3;
+        --accent: #15803d; --accent-ink: #ffffff; --accent-soft: #dcfce7;
+        --gold: #b45309; --gold-soft: #fef3c7;
+        --moon: #6d28d9; --moon-soft: #ede9fe;
+        --danger-soft: #fee2e2; --danger-ink: #991b1b;
+      }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button { font: inherit; color: inherit; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)); }
+
+    /* header */
+    header { display: flex; align-items: center; gap: 12px; padding: 4px 0 16px; }
+    header img { width: 38px; height: 38px; border-radius: 10px; }
+    header h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
+    header p { margin: 0; color: var(--muted); font-size: 12.5px; }
+    .bell { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line);
+            background: var(--surface); display: grid; place-items: center; cursor: pointer; position: relative; }
+    .bell .pip { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+    .bell.on .pip { background: var(--accent); }
+
+    /* cards */
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+    .card h2 { font-size: 15px; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+    .section-title { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 20px 4px 8px; }
+
+    /* hero: tonight */
+    .hero { background: radial-gradient(120% 140% at 100% 0%, var(--moon-soft), transparent 55%), var(--surface); }
+    .hero .eyebrow { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--moon); letter-spacing: .04em; text-transform: uppercase; }
+    .hero .teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 14px 0 10px; }
+    .hero .side { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-weight: 700; font-size: 14px; }
+    .hero .side .logo { width: 48px; height: 48px; font-size: 14px; }
+    .hero .clock { text-align: center; }
+    .hero .clock .t { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .hero .clock .cd { font-size: 12px; color: var(--muted); }
+    .hero .meta { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+
+    /* chips */
+    .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+    .tag.big { background: var(--gold-soft); color: var(--gold); }
+    .tag.night { background: var(--moon-soft); color: var(--moon); }
+    .tag.tv { background: var(--accent-soft); color: var(--accent); }
+    .tag.nb { background: var(--accent-soft); color: var(--accent); cursor: pointer; border: 0; appearance: none; }
+
+    .filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .pill { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    .pill[aria-pressed=true] { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+    /* match list */
+    .day { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 4px 8px; }
+    .match { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+    .match.big { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+    .match .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+    .team { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; font-size: 14px; }
+    .team span.n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .team.away { flex-direction: row-reverse; text-align: right; }
+    .team.mine { color: var(--accent); }
+    .mid { text-align: center; min-width: 58px; }
+    .mid .t { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 15px; }
+    .mid .c { font-size: 11px; color: var(--muted); }
+    .match .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; justify-content: center; align-items: center; }
+    .hero .meta { align-items: center; }
+    .logo { width: 26px; height: 26px; border-radius: 50%; object-fit: contain; background: var(--surface-2); flex: none;
+            display: inline-grid; place-items: center; font-size: 10px; font-weight: 800; color: var(--muted); overflow: hidden; }
+
+    /* nobar */
+    .nobar { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 8px; }
+    .nobar .venue { font-weight: 700; font-size: 15px; }
+    .nobar .where { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .nobar .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13.5px; margin: 10px 0 12px; }
+    .nobar .facts dt { color: var(--muted); }
+    .nobar .facts dd { margin: 0; }
+    .nobar .vs { font-size: 12px; font-weight: 700; color: var(--gold); margin-bottom: 6px; }
+    .link-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 14px; }
+    .empty b { color: var(--text); display: block; font-size: 15px; margin-bottom: 4px; }
+
+    /* buttons + forms */
+    .btn { appearance: none; border: 0; border-radius: 12px; padding: 13px 16px; font-weight: 700; background: var(--accent); color: var(--accent-ink); cursor: pointer; width: 100%; }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .btn.ghost { background: var(--surface-2); color: var(--text); font-weight: 600; }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-row .btn { flex: 1; }
+    .status { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
+    .status.on .dot { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .hint { background: var(--gold-soft); color: var(--text); border-radius: 12px; padding: 12px; font-size: 13.5px; margin-top: 12px; }
+    .hint.bad { background: var(--danger-soft); }
+    input[type=search] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; }
+    input[type=search]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--accent-soft); font-size: 13.5px; font-weight: 700; border: 0; cursor: pointer; }
+    .chip .x { opacity: .6; font-weight: 400; }
+    .results { list-style: none; margin: 8px 0 0; padding: 0; max-height: 300px; overflow: auto; }
+    .results li button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 8px; border: 0; background: none; text-align: left; border-radius: 10px; cursor: pointer; }
+    .results li button:hover, .results li button:focus-visible { background: var(--surface-2); outline: none; }
+    .results .add { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 13px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .toggle-row:first-of-type { border-top: 0; }
+    .toggle-row .lbl { font-weight: 600; }
+    .toggle-row .lbl small { display: block; color: var(--muted); font-weight: 400; font-size: 12.5px; }
+    .switch { position: relative; width: 46px; height: 28px; flex: none; }
+    .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; position: absolute; z-index: 1; }
+    .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); transition: .2s; }
+    .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: .2s; }
+    .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+    .switch input:checked + span::after { transform: translateX(18px); background: var(--accent-ink); }
+    .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* bottom nav */
+    nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: color-mix(in srgb, var(--surface) 92%, transparent);
+               backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+    nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--nav-h); }
+    nav.tabs button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer; position: relative; }
+    nav.tabs button svg { width: 22px; height: 22px; }
+    nav.tabs button[aria-selected=true] { color: var(--accent); }
+    nav.tabs .count { position: absolute; top: 8px; left: calc(50% + 6px); background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 800; border-radius: 999px; padding: 1px 6px; }
+
+    .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
+             background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
+    .toast.show { opacity: 1; }
+    footer { color: var(--faint); font-size: 12px; text-align: center; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="icon-192.png" alt="">
+      <div>
+        <h1>Kickoff</h1>
+        <p>Teman begadang nonton bola</p>
+      </div>
+      <button class="bell" id="bellBtn" aria-label="Pengaturan notifikasi">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="pip"></span>
+      </button>
+    </header>
+
+    <!-- ===================== JADWAL ===================== -->
+    <main id="view-jadwal">
+      <section class="card hero" id="hero" hidden></section>
+      <div class="filters" role="group" aria-label="Filter jadwal">
+        <button class="pill" data-filter="big" aria-pressed="true">🔥 Big Match</button>
+        <button class="pill" data-filter="mine" aria-pressed="false">⭐ Klubku</button>
+        <button class="pill" data-filter="night" aria-pressed="false">🦉 Begadang</button>
+        <button class="pill" data-filter="all" aria-pressed="false">Semua</button>
+      </div>
+      <div id="matches"><p class="empty">Memuat jadwal…</p></div>
+    </main>
+
+    <!-- ===================== NOBAR ===================== -->
+    <main id="view-nobar" hidden>
+      <div class="card">
+        <h2>📍 Nobar di kotamu</h2>
+        <p class="sub" style="margin:0">Nonton bareng dari klub suporter dan kafe, dikurasi dari Instagram. Tanpa mal &amp; warkop.</p>
+      </div>
+      <div class="filters" id="cityFilters" role="group" aria-label="Pilih kota"></div>
+      <div id="nobarList"></div>
+      <footer id="nobarUpdated"></footer>
+    </main>
+
+    <!-- ===================== KLUBKU ===================== -->
+    <main id="view-klub" hidden>
+      <section class="card" id="notifyCard">
+        <div class="status" id="status"><span class="dot"></span><span id="statusText">Notifikasi mati</span></div>
+        <p class="sub" id="statusSub" style="margin-top:6px">Nyalakan supaya HP kamu bunyi 15 menit sebelum klubmu main, walau aplikasi ditutup.</p>
+        <button class="btn" id="enableBtn">Nyalakan notifikasi</button>
+        <div class="btn-row" id="onRow" hidden>
+          <button class="btn ghost" id="testBtn">Coba notifikasi</button>
+          <button class="btn ghost" id="offBtn">Matikan</button>
+        </div>
+        <div class="hint" id="iosHint" hidden>
+          Di iPhone, notifikasi hanya jalan dari aplikasi di layar utama: tap <b>Bagikan</b> ⎙ → <b>Tambah ke Layar Utama</b>, buka Kickoff dari sana, lalu nyalakan notifikasi.
+        </div>
+        <div class="hint bad" id="deniedHint" hidden>
+          Notifikasi diblokir untuk situs ini. Buka pengaturan situs di browser, izinkan notifikasi, lalu muat ulang.
+        </div>
+        <div class="hint bad" id="unsupportedHint" hidden>
+          Browser ini belum bisa menerima notifikasi. Di Android pakai Chrome; di iPhone tambahkan ke Layar Utama (iOS 16.4+).
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Klub favorit</h2>
+        <p class="sub">Kamu hanya dapat notifikasi saat klub ini main.</p>
+        <div class="chips" id="chips"></div>
+        <input type="search" id="search" placeholder="Cari klub, mis. Arsenal" autocomplete="off" aria-label="Cari klub">
+        <ul class="results" id="results"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Gaya notifikasi</h2>
+        <div class="toggle-row">
+          <div class="lbl">Semua Big Match<small>Dapat notifikasi tiap Big Match, walau bukan klubmu</small></div>
+          <label class="switch"><input type="checkbox" id="prefBig"><span></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="lbl">Info nobar di notifikasi<small>"📍 3 nobar di Jakarta malam ini"</small></div>
+          <label class="switch"><input type="checkbox" id="prefNobar" checked><span></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="lbl">Kota kamu<small id="cityLabel">Belum dipilih (pilih di tab Nobar)</small></div>
+        </div>
+      </section>
+      <footer>Semua jam dalam WIB (UTC+7). Jadwal diperbarui tiap hari.</footer>
+    </main>
+  </div>
+
+  <nav class="tabs" aria-label="Menu utama">
+    <div class="in" role="tablist">
+      <button role="tab" data-view="jadwal" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Jadwal
+      </button>
+      <button role="tab" data-view="nobar" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        Nobar<span class="count" id="nobarCount" hidden></span>
+      </button>
+      <button role="tab" data-view="klub" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"/></svg>
+        Klubku
+      </button>
+    </div>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
