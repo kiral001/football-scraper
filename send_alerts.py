@@ -103,7 +103,10 @@ def _vapid_private_key():
 
 VAPID_PRIVATE_KEY = _vapid_private_key()
 # Contact the push services (Google/Apple/Mozilla) may use; set to your mailto: or site URL.
-VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@example.com").strip()
+# The push library only accepts mailto:... or a bare https://host (no path).
+if VAPID_SUBJECT.startswith("https://"):
+    VAPID_SUBJECT = "https://" + VAPID_SUBJECT[len("https://"):].split("/")[0]
 
 
 # ==============================
