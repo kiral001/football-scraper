@@ -13,6 +13,7 @@ night_watch.py: plan tonight's alerts, sleep until each one, send, and hand over
 Exit codes: 0 = done for this plan, 3 = more alerts later (start another run).
 """
 import logging
+import os
 import sys
 import time
 from datetime import datetime, timedelta
@@ -22,7 +23,7 @@ import send_alerts as s
 
 LEAD_MIN = 15            # alert this many minutes before kickoff
 PLAN_AHEAD_H = 26        # look this far ahead when planning
-MAX_RUNTIME_MIN = 330    # GitHub kills jobs at 360 min; keep a margin
+MAX_RUNTIME_MIN = int(os.environ.get("MAX_RUNTIME_MIN") or 330)  # GitHub kills jobs at 360; lower only to test handover
 HANDOVER_WITHIN_H = 12   # chain runs to reach alerts up to this far ahead
 HANDOVER_EXIT = 3
 

@@ -10,6 +10,9 @@ on:
       attempt:
         description: "Crash-retry counter (leave 0)"
         default: "0"
+      max_runtime_min:
+        description: "Run budget in minutes (leave empty; small value = handover test)"
+        default: ""
   schedule:
     - cron: "7 5 * * *"     # 12:07 WIB
     - cron: "7 10 * * *"    # 17:07 WIB
@@ -51,6 +54,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: https://kiral001.github.io
+          MAX_RUNTIME_MIN: ${{ inputs.max_runtime_min }}
       - name: Hand over to a fresh run
         if: steps.watch.outputs.code == '3'
         run: gh workflow run nightwatch.yml --ref main -f attempt=0
