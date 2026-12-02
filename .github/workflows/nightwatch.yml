@@ -1,0 +1,36 @@
+name: Night watch
+
+# One long job per night that checks for kickoffs every 5 minutes (night_watch.py).
+# Several start times: GitHub's cron often skips runs, so whichever fires first wins;
+# later ones wait in the queue and exit at once (or keep watching if the first died).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 10 * * *"    # 17:07 WIB
+    - cron: "41 10 * * *"   # 17:41 WIB
+    - cron: "13 11 * * *"   # 18:13 WIB
+    - cron: "47 12 * * *"   # 19:47 WIB
+    - cron: "19 15 * * *"   # 22:19 WIB
+
+concurrency:
+  group: nightwatch         # one watcher at a time; a queued one takes over when it ends
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install gspread google-auth requests pywebpush
+      - run: python night_watch.py
+        env:
+          GOOGLE_CREDS: ${{ secrets.GOOGLE_CREDS }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: https://kiral001.github.io

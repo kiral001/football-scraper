@@ -1,8 +1,8 @@
 name: Kickoff alerts
 
+# Manual one-off check only. The nightly checking is done by nightwatch.yml
+# (GitHub's 15-minute cron kept skipping runs).
 on:
-  schedule:
-    - cron: "*/15 11-21 * * *"   # every 15 min, 11:00-21:59 UTC = 18:00-04:59 WIB
   workflow_dispatch:
 
 concurrency:
