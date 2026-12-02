@@ -1,19 +1,29 @@
 name: Night watch
 
-# One long job per night that checks for kickoffs every 5 minutes (night_watch.py).
-# Several start times: GitHub's cron often skips runs, so whichever fires first wins;
-# later ones wait in the queue and exit at once (or keep watching if the first died).
+# Plans the alerts subscribers want, sleeps until each one and sends it (night_watch.py).
+# GitHub's own cron often skips runs, so there are several daily start times; any one
+# that fires covers the night. A run that can't reach a late alert before GitHub's
+# 6-hour limit starts a fresh run (handover), and a crashed run retries up to 3 times.
 on:
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: "Crash-retry counter (leave 0)"
+        default: "0"
   schedule:
+    - cron: "7 5 * * *"     # 12:07 WIB
     - cron: "7 10 * * *"    # 17:07 WIB
     - cron: "41 10 * * *"   # 17:41 WIB
     - cron: "13 11 * * *"   # 18:13 WIB
     - cron: "47 12 * * *"   # 19:47 WIB
     - cron: "19 15 * * *"   # 22:19 WIB
 
+permissions:
+  contents: read
+  actions: write           # lets a run start the next one (handover / retry)
+
 concurrency:
-  group: nightwatch         # one watcher at a time; a queued one takes over when it ends
+  group: nightwatch        # one watcher at a time; a queued one takes over when it ends
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +36,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install gspread google-auth requests pywebpush
-      - run: python night_watch.py
+      - name: Plan, wait and send
+        id: watch
+        run: |
+          set +e
+          python night_watch.py
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
         env:
           GOOGLE_CREDS: ${{ secrets.GOOGLE_CREDS }}
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
@@ -34,3 +51,17 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: https://kiral001.github.io
+      - name: Hand over to a fresh run
+        if: steps.watch.outputs.code == '3'
+        run: gh workflow run nightwatch.yml --ref main -f attempt=0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      - name: Retry after a crash
+        if: failure() && fromJSON(inputs.attempt || '0') < 3
+        run: |
+          sleep 60
+          gh workflow run nightwatch.yml --ref main -f attempt=$(( ${{ inputs.attempt || 0 }} + 1 ))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
