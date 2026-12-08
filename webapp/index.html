@@ -4,33 +4,36 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BallHead</title>
-  <meta name="description" content="Teman begadang nonton bola: jadwal WIB, notifikasi 15 menit sebelum kick-off, dan info nobar di kotamu.">
-  <meta name="theme-color" content="#070d14">
+  <meta name="description" content="Teman begadang nonton bola: jadwal WIB, notifikasi 15 menit sebelum kick-off, dan info nobar se-Jabodetabek.">
+  <meta name="theme-color" content="#1d1f23">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
+  <link rel="icon" href="mascot.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="BallHead">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
-    /* Night-first: dark is the default, light follows the phone setting. */
+    /* Charcoal (not black) by default; light follows the phone setting.
+       Brand orange comes from the mascot's sneakers. Green only means "on". */
     :root {
-      --bg: #070d14; --surface: #0e1823; --surface-2: #15222f; --line: #1f2f40;
-      --text: #ebf2f8; --muted: #8b9cb0; --faint: #5f7186;
-      --accent: #22c55e; --accent-ink: #032010; --accent-soft: rgba(34,197,94,.14);
-      --gold: #fbbf24; --gold-soft: rgba(251,191,36,.14);
-      --moon: #a78bfa; --moon-soft: rgba(167,139,250,.14);
+      --bg: #1d1f23; --surface: #26292e; --surface-2: #30343a; --line: #3a3e45;
+      --text: #eceef1; --muted: #a3a9b2; --faint: #767d87;
+      --accent: #ff8a3d; --accent-ink: #1d1f23; --accent-soft: rgba(255,138,61,.15);
+      --gold: #ffb454; --gold-soft: rgba(255,180,84,.14);
+      --moon: #b9a7ff; --moon-soft: rgba(185,167,255,.14);
+      --ok: #4cc38a; --ok-soft: rgba(76,195,138,.16);
       --danger-soft: rgba(248,113,113,.12); --danger-ink: #fca5a5;
       --radius: 18px; --nav-h: 64px;
     }
     @media (prefers-color-scheme: light) {
       :root {
-        --bg: #f3f5f7; --surface: #ffffff; --surface-2: #eef1f4; --line: #e0e5ea;
-        --text: #0d1620; --muted: #5a6878; --faint: #8794a3;
-        --accent: #15803d; --accent-ink: #ffffff; --accent-soft: #dcfce7;
-        --gold: #b45309; --gold-soft: #fef3c7;
-        --moon: #6d28d9; --moon-soft: #ede9fe;
+        --bg: #f4f3f0; --surface: #ffffff; --surface-2: #efeeea; --line: #e2e0db;
+        --text: #1f2226; --muted: #5d636b; --faint: #8b9098;
+        --accent: #e0661c; --accent-ink: #ffffff; --accent-soft: #ffeadb;
+        --gold: #b26200; --gold-soft: #fff0d6;
+        --moon: #6a4fd6; --moon-soft: #eee9ff;
+        --ok: #1f9d63; --ok-soft: #dcf5e8;
         --danger-soft: #fee2e2; --danger-ink: #991b1b;
       }
     }
@@ -47,13 +50,13 @@
 
     /* header */
     header { display: flex; align-items: center; gap: 12px; padding: 4px 0 16px; }
-    header img { width: 38px; height: 38px; border-radius: 10px; }
+    header img.brand { width: 46px; height: 46px; margin: -4px -2px -4px -4px; }
     header h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
     header p { margin: 0; color: var(--muted); font-size: 12.5px; }
     .bell { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line);
             background: var(--surface); display: grid; place-items: center; cursor: pointer; position: relative; }
     .bell .pip { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
-    .bell.on .pip { background: var(--accent); }
+    .bell.on .pip { background: var(--ok); }
 
     /* cards */
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
@@ -76,7 +79,7 @@
     .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
     .tag.big { background: var(--gold-soft); color: var(--gold); }
     .tag.night { background: var(--moon-soft); color: var(--moon); }
-    .tag.tv { background: var(--accent-soft); color: var(--accent); }
+    .tag.tv { background: var(--surface-2); color: var(--text); }
     .tag.nb { background: var(--accent-soft); color: var(--accent); cursor: pointer; border: 0; appearance: none; }
 
     .filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
@@ -121,7 +124,7 @@
     .btn-row .btn { flex: 1; }
     .status { display: flex; align-items: center; gap: 10px; font-weight: 700; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
-    .status.on .dot { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .status.on .dot { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
     .hint { background: var(--gold-soft); color: var(--text); border-radius: 12px; padding: 12px; font-size: 13.5px; margin-top: 12px; }
     .hint.bad { background: var(--danger-soft); }
     input[type=search] { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; }
@@ -158,12 +161,140 @@
              background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100% - 32px); }
     .toast.show { opacity: 1; }
     footer { color: var(--faint); font-size: 12px; text-align: center; margin-top: 18px; }
+
+    /* ---------- loading screen: a stack of club cards flipping fast (Rogue-style) ---------- */
+    #loader { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center;
+              transition: opacity .45s ease, visibility .45s; }
+    #loader.done { opacity: 0; visibility: hidden; }
+    #loader .ld-line { position: absolute; left: 8%; right: 8%; top: 50%; height: 1px; background: var(--line); }
+    #loader .ld-line i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s ease; }
+    #loader .stack { position: relative; width: 112px; height: 148px; }
+    #loader .card { position: absolute; inset: 0; border-radius: 14px; display: grid; place-items: center;
+                    font: 900 26px/1 system-ui, sans-serif; letter-spacing: .04em; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+                    border: 3px solid rgba(255,255,255,.9); transition: transform .12s ease; }
+    #loader .card small { position: absolute; bottom: 10px; font: 700 9px/1 system-ui; letter-spacing: .14em; opacity: .85; }
+    #loader .card.mascot { background: var(--surface); border-color: var(--line); }
+    #loader .card.mascot img { width: 92px; height: 92px; animation: bob 1.2s ease-in-out infinite; }
+    #loader .ld-text { position: absolute; top: calc(50% + 100px); left: 0; right: 0; text-align: center; color: var(--muted);
+                       font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; }
+    #loader.leaving .stack { transform: translateY(-40px) scale(1.06); opacity: 0; transition: .4s ease; }
+    @keyframes bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
+
+    /* ---------- floating football things (Cuberto-style): sparse, slow, behind content ---------- */
+    #floaters { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    #floaters .f { position: absolute; bottom: -60px; will-change: transform, opacity;
+                   animation: rise var(--dur) linear forwards; opacity: 0; }
+    #floaters .f svg { display: block; width: 100%; height: 100%; animation: sway var(--sway) ease-in-out infinite alternate; }
+    @keyframes rise {
+      0% { transform: translateY(0); opacity: 0; }
+      10% { opacity: var(--op); }
+      85% { opacity: var(--op); }
+      100% { transform: translateY(calc(-100vh - 120px)); opacity: 0; }
+    }
+    @keyframes sway { from { transform: translateX(-10px) rotate(-18deg); } to { transform: translateX(10px) rotate(18deg); } }
+    .wrap, nav.tabs { position: relative; z-index: 1; }
+    nav.tabs { position: fixed; }
+    @media (prefers-reduced-motion: reduce) {
+      #floaters { display: none; }
+      #loader .card, #loader.leaving .stack { transition: none; }
+      #loader .card.mascot img { animation: none; }
+    }
   </style>
 </head>
 <body>
+  <div id="loader" aria-hidden="true">
+    <div class="ld-line"><i></i></div>
+    <div class="stack" id="ldStack"></div>
+    <div class="ld-text">Memanaskan lapangan…</div>
+  </div>
+  <div id="floaters" aria-hidden="true"></div>
+  <script>
+  /* Loading screen + floating elements: inline so they start before anything else loads. */
+  (() => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Club colours + short names only (no crests).
+    const CLUBS = [
+      ["ARS", "#EF0107", "#fff"], ["CHE", "#034694", "#fff"], ["LIV", "#C8102E", "#fff"],
+      ["MCI", "#6CABDD", "#0b1f3a"], ["MUN", "#DA291C", "#FBE122"], ["TOT", "#fff", "#132257"],
+      ["RMA", "#fff", "#b48a1c"], ["BAR", "linear-gradient(90deg,#004D98 50%,#A50044 50%)", "#EDBB00"],
+      ["ATM", "repeating-linear-gradient(90deg,#CB3524 0 16px,#fff 16px 32px)", "#272E61"],
+      ["INT", "repeating-linear-gradient(90deg,#010E80 0 16px,#111 16px 32px)", "#fff"],
+      ["MIL", "repeating-linear-gradient(90deg,#FB090B 0 16px,#111 16px 32px)", "#fff"],
+      ["JUV", "repeating-linear-gradient(90deg,#111 0 16px,#fff 16px 32px)", "#e8c766"],
+      ["NAP", "#12A0D7", "#fff"], ["BAY", "#DC052D", "#fff"],
+      ["PSG", "linear-gradient(90deg,#004170 38%,#DA291C 38% 62%,#004170 62%)", "#fff"],
+    ];
+    const loader = document.getElementById("loader"), stack = document.getElementById("ldStack");
+    const line = loader.querySelector(".ld-line i");
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    CLUBS.sort(() => Math.random() - .5).forEach(([abbr, bg, fg]) => {
+      const c = document.createElement("div");
+      c.className = "card"; c.style.background = bg; c.style.color = fg;
+      c.innerHTML = `<span style="text-shadow:0 1px 3px rgba(0,0,0,.35)">${abbr}</span><small>BALLHEAD</small>`;
+      c.style.transform = `rotate(${rnd(-9, 9)}deg)`;
+      stack.appendChild(c);
+    });
+    const mascot = document.createElement("div");
+    mascot.className = "card mascot"; mascot.innerHTML = '<img src="mascot.svg" alt="">';
+    mascot.style.visibility = "hidden";
+    stack.appendChild(mascot);
+    let flips = reduce ? null : setInterval(() => {      // top card to the back, fast
+      const cards = [...stack.querySelectorAll(".card:not(.mascot)")];
+      const top = cards[cards.length - 1];
+      stack.insertBefore(top, stack.firstChild);
+      top.style.transform = `rotate(${rnd(-10, 10)}deg) translate(${rnd(-6, 6)}px,${rnd(-4, 4)}px)`;
+    }, 115);
+    requestAnimationFrame(() => { line.style.width = "35%"; });
+    setTimeout(() => { line.style.width = "70%"; }, 700);
+    const started = Date.now();
+    let finished = false;
+    window.BallHeadLoader = {
+      done() {
+        if (finished) return; finished = true;
+        const wait = Math.max(0, 1200 - (Date.now() - started));   // never a flash
+        setTimeout(() => {
+          line.style.width = "100%";
+          clearInterval(flips);
+          mascot.style.visibility = "visible";                      // land on the mascot
+          setTimeout(() => loader.classList.add("leaving"), 450);
+          setTimeout(() => loader.classList.add("done"), 750);
+          setTimeout(() => loader.remove(), 1300);
+        }, wait);
+      },
+    };
+    setTimeout(() => window.BallHeadLoader.done(), 8000);           // safety net
+
+    // ----- floating football things: few, slow, mostly in the side margins -----
+    if (reduce) return;
+    const box = document.getElementById("floaters");
+    const SHAPES = {
+      ball: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#f1f2f4" stroke="#2b2f36" stroke-width="2"/><polygon points="20,12 26,16 24,23 16,23 14,16" fill="#2b2f36"/><path d="M20 2v10M26 16l9-4M24 23l6 9M16 23l-6 9M14 16l-9-4" stroke="#2b2f36" stroke-width="1.6"/></svg>',
+      whistle: '<svg viewBox="0 0 48 32"><circle cx="17" cy="18" r="12" fill="#c9ced6" stroke="#5b616b" stroke-width="2"/><rect x="17" y="6" width="27" height="10" rx="3" fill="#c9ced6" stroke="#5b616b" stroke-width="2"/><circle cx="17" cy="18" r="4" fill="#8e95a0"/><path d="M8 9 2 3" stroke="#ff8a3d" stroke-width="3" stroke-linecap="round"/></svg>',
+      yellow: '<svg viewBox="0 0 26 36"><rect x="1" y="1" width="24" height="34" rx="3" fill="#ffd23f" stroke="#c9a400" stroke-width="1.5"/></svg>',
+      red: '<svg viewBox="0 0 26 36"><rect x="1" y="1" width="24" height="34" rx="3" fill="#ff4d4d" stroke="#c22" stroke-width="1.5"/></svg>',
+    };
+    const KINDS = ["ball", "ball", "ball", "whistle", "yellow", "red"];
+    function spawn() {
+      if (document.hidden || box.childElementCount >= 7) return;
+      const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
+      const wide = innerWidth > 760;
+      // wide screens: only the margins beside the 560px column; phones: anywhere, very faint
+      const left = wide ? (Math.random() < .5 ? rnd(2, 16) : rnd(84, 97)) : rnd(2, 92);
+      const size = kind === "whistle" ? rnd(34, 46) : kind === "ball" ? rnd(16, 34) : rnd(16, 22);
+      const el = document.createElement("div");
+      el.className = "f";
+      el.style.cssText = `left:${left}%;width:${size}px;height:${size}px;--dur:${rnd(16, 26)}s;--sway:${rnd(2.5, 4.5)}s;--op:${wide ? rnd(.35, .6) : rnd(.12, .22)}`;
+      el.innerHTML = SHAPES[kind];
+      el.addEventListener("animationend", (e) => { if (e.target === el) el.remove(); });
+      box.appendChild(el);
+    }
+    for (let i = 0; i < 3; i++) setTimeout(spawn, i * 900);
+    setInterval(spawn, 2600);
+  })();
+  </script>
   <div class="wrap">
     <header>
-      <img src="icon-192.png" alt="">
+      <img src="mascot.svg" alt="" class="brand">
       <div>
         <h1>BallHead</h1>
         <p>Teman begadang nonton bola</p>
@@ -189,7 +320,7 @@
     <!-- ===================== NOBAR ===================== -->
     <main id="view-nobar" hidden>
       <div class="card">
-        <h2>📍 Nobar di kotamu</h2>
+        <h2>📍 Nobar se-Jabodetabek</h2>
         <p class="sub" style="margin:0">Nonton bareng dari klub suporter dan kafe, dikurasi dari Instagram. Tanpa mal &amp; warkop.</p>
       </div>
       <div class="filters" id="cityFilters" role="group" aria-label="Pilih kota"></div>

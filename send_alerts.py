@@ -292,8 +292,10 @@ def nobar_for(home, away, date):
     if not os.path.exists(path):
         return []
     with open(path, encoding="utf-8-sig") as f:
+        from build_nobar import in_jabodetabek
         return [r for r in csv.DictReader(f)
                 if r.get("Status", "").lower() == "confirmed" and r.get("Date") == date
+                and in_jabodetabek(r.get("City", ""), r.get("Address", ""))
                 and canonical(r.get("Home", "")) == canonical(home) and canonical(r.get("Away", "")) == canonical(away)]
 
 

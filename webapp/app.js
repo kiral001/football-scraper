@@ -109,9 +109,11 @@
       rows.forEach((r) => { if (r[iHL]) logos[r[iH]] = r[iHL]; if (r[iAL]) logos[r[iA]] = r[iAL]; });
     } catch {
       $("matches").innerHTML = `<p class="empty"><b>Jadwal gagal dimuat</b>Cek koneksi lalu muat ulang.</p>`;
+      window.BallHeadLoader?.done();
       return;
     }
     renderAll();
+    window.BallHeadLoader?.done();
   }
 
   async function loadNobar() {

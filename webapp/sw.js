@@ -1,7 +1,7 @@
 // Service worker: runs in the background, even when the app is closed.
-const CACHE = "ballhead-v3";
+const CACHE = "ballhead-v4";
 const SHELL = ["./", "index.html", "app.js", "config.js", "manifest.webmanifest",
-               "icon-192.png", "badge-96.png"];
+               "icon-192.png", "badge-96.png", "mascot.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

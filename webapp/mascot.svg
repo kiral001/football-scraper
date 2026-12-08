@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="BallHead mascot">
+  <defs>
+    <radialGradient id="shade" cx="38%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".7" stop-color="#eef0f2"/>
+      <stop offset="1" stop-color="#cfd4da"/>
+    </radialGradient>
+    <clipPath id="ballClip"><circle cx="100" cy="86" r="66"/></clipPath>
+  </defs>
+
+  <!-- ground shadow -->
+  <ellipse cx="100" cy="186" rx="44" ry="7" fill="#000" opacity=".18"/>
+
+  <!-- legs + sneakers -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M84 146 L80 170 M116 146 L121 170" stroke="#2b2f36" stroke-width="14"/>
+    <path d="M84 146 L80 170 M116 146 L121 170" stroke="#f4f5f7" stroke-width="7"/>
+  </g>
+  <path d="M66 174 q0 -9 14 -9 h4 q6 0 6 7 v3 h-24z" fill="#ff7a29"/>
+  <path d="M112 175 v-3 q0 -7 6 -7 h4 q14 0 14 9 v1z" fill="#ff7a29"/>
+  <rect x="66" y="174" width="24" height="5" rx="2.5" fill="#fff"/>
+  <rect x="112" y="174" width="24" height="5" rx="2.5" fill="#fff"/>
+
+  <!-- arms: left relaxed, right waving -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M40 104 Q24 116 27 130 M160 96 Q178 82 175 66" stroke="#2b2f36" stroke-width="14"/>
+    <path d="M40 104 Q24 116 27 130 M160 96 Q178 82 175 66" stroke="#f4f5f7" stroke-width="7"/>
+  </g>
+  <circle cx="27" cy="134" r="9" fill="#f4f5f7" stroke="#2b2f36" stroke-width="4"/>
+  <circle cx="175" cy="60" r="9" fill="#f4f5f7" stroke="#2b2f36" stroke-width="4"/>
+
+  <!-- the big ball head -->
+  <circle cx="100" cy="86" r="66" fill="url(#shade)"/>
+  <g clip-path="url(#ballClip)" fill="#2b2f36">
+    <polygon points="100,22 114,31 109,47 91,47 86,31"/>
+    <polygon points="38,64 52,58 60,72 52,86 38,82"/>
+    <polygon points="162,64 148,58 140,72 148,86 162,82"/>
+    <polygon points="64,138 72,124 88,126 90,142 76,152"/>
+    <polygon points="136,138 128,124 112,126 110,142 124,152"/>
+  </g>
+  <g clip-path="url(#ballClip)" stroke="#2b2f36" stroke-width="2.5" opacity=".55" fill="none">
+    <path d="M91 47 L80 60 M109 47 L120 60 M60 72 L66 70 M140 72 L134 70 M52 86 L58 104 M148 86 L142 104 M88 126 L92 118 M112 126 L108 118"/>
+  </g>
+  <circle cx="100" cy="86" r="66" fill="none" stroke="#2b2f36" stroke-width="4"/>
+
+  <!-- glasses = eyes -->
+  <path d="M93 84 q7 -7 14 0" stroke="#2b2f36" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <circle cx="75" cy="88" r="21" fill="#dff3ff" stroke="#2b2f36" stroke-width="6"/>
+  <circle cx="125" cy="88" r="21" fill="#dff3ff" stroke="#2b2f36" stroke-width="6"/>
+  <path d="M54 86 L42 80 M146 86 L158 80" stroke="#2b2f36" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="78" cy="91" r="8" fill="#1d2026"/>
+  <circle cx="122" cy="91" r="8" fill="#1d2026"/>
+  <circle cx="81" cy="88" r="3" fill="#fff"/>
+  <circle cx="125" cy="88" r="3" fill="#fff"/>
+  <path d="M63 76 q6 -6 14 -4" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9"/>
+  <path d="M113 76 q6 -6 14 -4" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9"/>
+
+  <!-- smile + cheeks -->
+  <path d="M86 118 q14 12 28 0" stroke="#2b2f36" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="114" rx="7" ry="4" fill="#ff8a8a" opacity=".55"/>
+  <ellipse cx="140" cy="114" rx="7" ry="4" fill="#ff8a8a" opacity=".55"/>
+</svg>
