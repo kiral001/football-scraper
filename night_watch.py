@@ -24,7 +24,7 @@ import send_alerts as s
 LEAD_MIN = 15            # alert this many minutes before kickoff
 PLAN_AHEAD_H = 26        # look this far ahead when planning
 MAX_RUNTIME_MIN = int(os.environ.get("MAX_RUNTIME_MIN") or 330)  # GitHub kills jobs at 360; lower only to test handover
-HANDOVER_WITHIN_H = 12   # chain runs to reach alerts up to this far ahead
+HANDOVER_WITHIN_H = 26   # keep chaining for any planned alert (GitHub's cron can be hours late)
 HANDOVER_EXIT = 3
 
 
