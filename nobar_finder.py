@@ -301,7 +301,7 @@ def main():
     posts = recent_nobar_posts(items, now)
     logging.info(f"Apify returned {len(items)} posts; {len(posts)} recent nobar-like captions")
 
-    extracted, engines = [], set()
+    extracted, engines, llm_errors = [], set(), []
     for i in range(0, len(posts), BATCH):
         chunk = posts[i:i + BATCH]
         try:
@@ -309,6 +309,7 @@ def main():
             engines.add(engine)
         except RuntimeError as e:
             logging.error(f"LLM batch {i // BATCH + 1} failed: {e}")
+            llm_errors.append(str(e))
             continue
         for it in data.get("items", []):
             try:
@@ -324,7 +325,8 @@ def main():
     report = (f"{now:%d/%m %H:%M} WIB: {len(items)} posts, {len(posts)} nobar-like, {len(extracted)} read as nobar "
               f"({'/'.join(sorted(engines)) or 'no LLM'}), {len(rows)} new "
               f"({sum(r[0] is True for r in rows)} auto-approved). Dropped: "
-              + ", ".join(f"{k} {v}" for k, v in dropped.items() if v))
+              + ", ".join(f"{k} {v}" for k, v in dropped.items() if v)
+              + (f" | LLM errors ({len(llm_errors)} batches): {llm_errors[0][:500]}" if llm_errors else ""))
     logging.info(report)
     for r in rows:
         logging.info(f"  + {r[1]} vs {r[2]} | {r[7]} | {r[8]} | {r[13]}")
