@@ -1,0 +1,47 @@
+name: Nobar finder
+
+# Tuesday + Friday 12:00 WIB: find Jabodetabek nobar on Instagram (Apify), read captions
+# with a free LLM, queue them in the `nobar` tab for approval (nobar_finder.py).
+# Several start times because GitHub's cron can be late or skip; the script runs once a day.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run even if it already ran today (1 = yes)"
+        default: "1"
+  push:
+    branches: [main]
+    paths: ["nobar_finder.py", ".github/workflows/nobar.yml"]
+  schedule:
+    - cron: "0 5 * * 2,5"     # Tue/Fri 12:00 WIB
+    - cron: "37 5 * * 2,5"    # 12:37 WIB backup
+    - cron: "19 7 * * 2,5"    # 14:19 WIB backup
+    - cron: "43 9 * * 2,5"    # 16:43 WIB backup
+
+permissions:
+  contents: read
+  models: read             # free GitHub Models with the built-in token
+
+concurrency:
+  group: nobar
+  cancel-in-progress: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install gspread google-auth requests
+      - run: python nobar_finder.py
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GOOGLE_CREDS: ${{ secrets.GOOGLE_CREDS }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          FORCE: ${{ github.event_name == 'schedule' && '' || (inputs.force || '1') }}

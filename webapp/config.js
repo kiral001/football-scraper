@@ -16,6 +16,11 @@ window.KICKOFF_CONFIG = {
     EPL: "Vidio",
   },
 
+  // Approved nobar from the finder (nobar tab of the same public sheet). Rows show once
+  // their "Approved" box is ticked.
+  NOBAR_CSV:
+    "https://docs.google.com/spreadsheets/d/1BhPU_hskjdgmuSHBcmoPhGxtUscpRLCRed_DITIIOq4/gviz/tq?tqx=out:csv&headers=1&sheet=nobar",
+
   // Fixtures written by scraper.py (sheet is "anyone with the link can view").
   FIXTURES_CSV:
     "https://docs.google.com/spreadsheets/d/1BhPU_hskjdgmuSHBcmoPhGxtUscpRLCRed_DITIIOq4/gviz/tq?tqx=out:csv&sheet=Sheet1",

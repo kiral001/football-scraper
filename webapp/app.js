@@ -116,15 +116,36 @@
     window.BallHeadLoader?.done();
   }
 
+  // Nobar = hand-curated nobar.json + approved rows from the finder's sheet tab.
   async function loadNobar() {
+    const cutoff = Date.now() - 3 * 3600e3;
+    let list = [];
     try {
-      const res = await fetch("nobar.json", { cache: "no-store" });
-      const data = await res.json();
-      const cutoff = Date.now() - 3 * 3600e3;
-      nobar = (data.events || []).map((e) => ({ ...e, at: kickoff(e.date, e.kickoff) }))
-        .filter((e) => e.at && e.at.getTime() > cutoff);
+      const data = await (await fetch("nobar.json", { cache: "no-store" })).json();
+      list = data.events || [];
       nobarUpdated = data.updated || "";
-    } catch { nobar = []; }
+    } catch {}
+    try {
+      if (CFG.NOBAR_CSV) {
+        const res = await fetch(CFG.NOBAR_CSV, { cache: "no-store" });
+        if (res.ok) {
+          const rows = parseCSV(await res.text());
+          const head = rows.shift().map((h) => h.trim());
+          const g = (r, n) => (r[head.indexOf(n)] || "").trim();
+          for (const r of rows) {
+            if (!/^true$/i.test(g(r, "Approved"))) continue;
+            list.push({ home: g(r, "Home"), away: g(r, "Away"), date: g(r, "Date"), kickoff: g(r, "Kickoff WIB"),
+                        open: g(r, "Open Gate WIB"), city: g(r, "City"), venue: g(r, "Venue"), type: g(r, "Venue Type"),
+                        address: g(r, "Address"), organiser: g(r, "Organiser"), price: g(r, "Price"), post: g(r, "Instagram Post") });
+          }
+        }
+      }
+    } catch {}
+    const seen = new Set();
+    nobar = list.map((e) => ({ ...e, at: kickoff(e.date, e.kickoff) }))
+      .filter((e) => e.at && e.at.getTime() > cutoff && e.venue)
+      .filter((e) => { const k = norm(e.venue) + "|" + matchKey(e.home, e.away); return !seen.has(k) && seen.add(k); })
+      .sort((a, b) => a.at - b.at || String(a.city).localeCompare(b.city));
     renderAll();
   }
 

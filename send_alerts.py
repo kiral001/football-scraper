@@ -285,18 +285,40 @@ def send_push(subscription, title, body, tag="", url="./"):
         raise RuntimeError(f"push connection error ({type(e).__name__})") from None
 
 
+_SHEET_NOBAR = None
+
+
+def _approved_sheet_nobar():
+    """Approved rows from the finder's `nobar` tab (cached per run; [] if unavailable)."""
+    global _SHEET_NOBAR
+    if _SHEET_NOBAR is None:
+        try:
+            ws = get_gspread_client().open_by_url(FIXTURES_SHEET_URL).worksheet("nobar")
+            _SHEET_NOBAR = [r for r in ws.get_all_records() if r.get("Approved") in (True, "TRUE", "true")]
+        except Exception:
+            _SHEET_NOBAR = []
+    return _SHEET_NOBAR
+
+
 def nobar_for(home, away, date):
-    """Confirmed nobar for this match from data/nobar.csv (curated list)."""
+    """Nobar for this match: curated data/nobar.csv + approved finder rows, Jabodetabek only."""
     import csv
+    from build_nobar import in_jabodetabek
+    rows = []
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "nobar.csv")
-    if not os.path.exists(path):
-        return []
-    with open(path, encoding="utf-8-sig") as f:
-        from build_nobar import in_jabodetabek
-        return [r for r in csv.DictReader(f)
-                if r.get("Status", "").lower() == "confirmed" and r.get("Date") == date
-                and in_jabodetabek(r.get("City", ""), r.get("Address", ""))
-                and canonical(r.get("Home", "")) == canonical(home) and canonical(r.get("Away", "")) == canonical(away)]
+    if os.path.exists(path):
+        with open(path, encoding="utf-8-sig") as f:
+            rows += [r for r in csv.DictReader(f) if r.get("Status", "").lower() == "confirmed"]
+    rows += _approved_sheet_nobar()
+    seen, out = set(), []
+    for r in rows:
+        if (r.get("Date") == date and in_jabodetabek(str(r.get("City", "")), str(r.get("Address", "")))
+                and canonical(r.get("Home", "")) == canonical(home) and canonical(r.get("Away", "")) == canonical(away)):
+            k = str(r.get("Venue", "")).lower()
+            if k not in seen:
+                seen.add(k)
+                out.append(r)
+    return out
 
 
 def mask_endpoint(ep):
