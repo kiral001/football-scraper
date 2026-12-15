@@ -26,7 +26,7 @@ from email.mime.text import MIMEText
 import requests
 
 import send_alerts as s
-from build_nobar import EXCLUDE, in_jabodetabek
+from build_nobar import EXCLUDE, JABODETABEK as JAB_WORD, in_jabodetabek
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -34,7 +34,7 @@ APIFY_ACTOR = "apify~instagram-hashtag-scraper"
 MAX_ITEMS = int(os.environ.get("NOBAR_MAX_ITEMS") or 180)   # hard cap per run (cost: ~$0.4)
 POST_MAX_AGE_DAYS = 6
 LOOKAHEAD_DAYS = 6
-BATCH = 8
+BATCH = 15                     # compact JSON per post, so more posts fit in one request
 GH_MODEL = os.environ.get("GITHUB_MODEL", "openai/gpt-4o-mini")
 GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 
@@ -240,19 +240,78 @@ def ask_llm(prompt):
     raise RuntimeError(" || ".join(f"{k}: {v[:260]}" for k, v in errors.items()))
 
 
+# ---------------------------------------------------------------- pre-extract (plain code, no AI)
+# Do the easy work in code so the AI gets a small JSON instead of long captions:
+# fewer posts, fewer tokens, fewer requests -> far below any free quota.
+_VENUE = re.compile(r"(?:📍|📌|🏠|🏟️?|(?:venue|lokasi|tempat|location|place)\s*[:：-])\s*([^\n#]{3,90})", re.I)
+_PRICE = re.compile(r"((?:htm|harga|tiket|ticket|min\.?\s*spend|presale|ots)[^\n]{0,45}|\b\d{2,3}\s?k\b[^\n]{0,30}|\bgratis\b|\bfree\b)", re.I)
+_KO = re.compile(r"(?:k\.?o\.?|kick[\s-]?off)\s*[:：]?\s*(\d{1,2}[.:]\d{2})", re.I)
+_OG = re.compile(r"(?:o\.?g\.?|open\s*gate|start)\s*[:：]?\s*(\d{1,2}[.:]\d{2})", re.I)
+
+
+def _team_variants(team):
+    c = s.canonical(team)
+    v = {s._norm(team), c}
+    v |= {a for a, club in s._ALIAS_TO_CLUB.items() if club == c and len(a) >= 3}
+    v |= {w for w in c.split() if len(w) >= 5 and w not in ("united", "madrid", "milan", "city")}
+    return {x for x in v if x}
+
+
+def pre_extract(post, fixtures):
+    """-> compact dict with the fixture ids this caption can be about + code-found hints."""
+    cap = post["caption"]
+    norm = " " + s._norm(cap) + " "
+    hits = []
+    # Long names also match inside glued words ("FCBarcelona"); short ones need whole words.
+    has = lambda v: (v in norm) if len(v) >= 7 else (f" {v} " in norm)
+    for f in fixtures:
+        h = any(has(v) for v in _team_variants(f["home"]))
+        a = any(has(v) for v in _team_variants(f["away"]))
+        if h or a:
+            hits.append((h and a, f["id"]))
+    both = [fid for ok, fid in hits if ok]
+    fids = both or [fid for _, fid in hits]
+    city = JAB_WORD.search(f"{cap} {post['location']}")
+    venue = _VENUE.search(cap)
+    price = _PRICE.search(cap)
+    ko, og = _KO.search(cap), _OG.search(cap)
+    text = re.sub(r"#\w+", " ", cap)
+    text = re.sub(r"\s+", " ", text).strip()
+    return {"fixtures": fids,
+            "venue": venue.group(1).strip(" :-·|") if venue else "",
+            "city": city.group(0) if city else "",
+            "price": price.group(1).strip() if price else "",
+            "kickoff": ko.group(1).replace(".", ":") if ko else "",
+            "open_gate": og.group(1).replace(".", ":") if og else "",
+            # code already found venue + city -> the AI only needs a short check text
+            "text": text[:240] if (venue and city) else text[:420]}
+
+
+def rule_items(posts, offset=0):
+    """No-AI fallback: clear posts (one fixture, venue + Jabodetabek city found) -> review queue."""
+    out = []
+    for i, p in enumerate(posts):
+        h = p["hints"]
+        if len(h["fixtures"]) == 1 and h["venue"] and h["city"]:
+            out.append({"caption": f"C{offset + i + 1}", "fixture": h["fixtures"][0], "venue": h["venue"],
+                        "city": h["city"], "address": "", "venue_type": "other", "price": h["price"],
+                        "open_gate": h["open_gate"], "organiser": "@" + p["owner"], "confident": False})
+    return out
+
+
 def build_prompt(fixtures, posts):
-    fx = "\n".join(f"{f['id']}: {f['home']} vs {f['away']}, {f['date']} {f['time']} WIB ({f['comp']})" for f in fixtures)
-    caps = "\n\n".join(f"C{i + 1} (by @{p['owner']}, posted {p['posted']}, location tag: {p['location'] or '-'}):\n{p['caption']}"
-                       for i, p in enumerate(posts))
-    return f"""Upcoming fixtures (times in WIB):
-{fx}
+    wanted = {fid for p in posts for fid in p.get("hints", {}).get("fixtures", [])} or {f["id"] for f in fixtures}
+    fx = {f["id"]: f"{f['home']} vs {f['away']}, {f['date']} {f['time']} WIB" for f in fixtures if f["id"] in wanted}
+    data = [{"id": f"C{i + 1}", "by": p["owner"], "loc_tag": p["location"],
+             **({k: v for k, v in p["hints"].items() if v} if p.get("hints") else {"text": p["caption"][:420]})}
+            for i, p in enumerate(posts)]
+    return f"""Fixtures: {json.dumps(fx, ensure_ascii=False)}
+Posts (code already pre-filled "fixtures"/"venue"/"city"/"price"/"kickoff"/"open_gate" where it could;
+check them against "text" and fix or fill them):
+{json.dumps(data, ensure_ascii=False)}
 
-Captions:
-{caps}
-
-For every caption that announces an UPCOMING nobar for one of the fixtures above, return one item per
-fixture it covers (a venue showing two matches = two items). Skip recaps, past matches, matches not in
-the list, and posts that are not a nobar announcement.
+For every post that announces an UPCOMING nobar for one of the fixtures, return one item per fixture it
+covers (a venue showing two matches = two items). Skip recaps, past matches and non-announcements.
 
 Return JSON: {{"items": [{{"caption": "C1", "fixture": "F2", "venue": "", "city": "", "address": "",
 "venue_type": "cafe|bar|restaurant|hotel|stadium|gor|community|mall|warkop|other", "price": "",
@@ -278,6 +337,20 @@ def get_tabs(client):
         meta = sh.add_worksheet(title=META_TAB, rows=10, cols=2)
         meta.update(values=[["Last run", ""], ["Report", ""]], range_name="A1")
     return ws, meta
+
+
+SEEN_TAB = "nobar_seen"
+
+
+def seen_tab(client):
+    """Instagram posts already read by the AI (so they are never sent twice)."""
+    sh = client.open_by_url(s.FIXTURES_SHEET_URL)
+    try:
+        return sh.worksheet(SEEN_TAB)
+    except Exception:
+        ws = sh.add_worksheet(title=SEEN_TAB, rows=2, cols=2)
+        ws.update(values=[["Instagram Post", "Read At"]], range_name="A1")
+        return ws
 
 
 def ran_recently(meta, now, hours=20):
@@ -366,17 +439,30 @@ def main():
     logging.info(f"{len(fixtures)} fixtures; hashtags: {', '.join(tags)}")
     items = fetch_posts(tags)
     posts = recent_nobar_posts(items, now)
+    n_nobarlike = len(posts)
     logging.info(f"Apify returned {len(items)} posts; {len(posts)} recent nobar-like captions")
 
-    extracted, engines, llm_errors = [], set(), []
+    # Plain-code pre-pass: skip posts seen in earlier runs and posts about no team playing soon.
+    seen_ws = seen_tab(client)
+    seen = set(seen_ws.col_values(1))
+    fresh = [p for p in posts if p["url"] not in seen]
+    for p in fresh:
+        p["hints"] = pre_extract(p, fixtures)
+    posts = [p for p in fresh if p["hints"]["fixtures"]]
+    logging.info(f"{len(fresh)} not seen before; {len(posts)} mention a team playing soon -> sent to the AI")
+
+    extracted, engines, llm_errors, done_urls = [], set(), [], []
     for i in range(0, len(posts), BATCH):
         chunk = posts[i:i + BATCH]
         try:
             data, engine = ask_llm(build_prompt(fixtures, chunk))
             engines.add(engine)
+            done_urls += [p["url"] for p in chunk]
         except RuntimeError as e:
             logging.error(f"LLM batch {i // BATCH + 1} failed: {e}")
             llm_errors.append(str(e))
+            extracted += rule_items(chunk, offset=i)      # no-AI fallback -> review queue
+            engines.add("rules")
             continue
         for it in data.get("items", []):
             try:
@@ -389,7 +475,9 @@ def main():
 
     existing = {f"{r.get('Instagram Post')}|{r.get('Home')}|{r.get('Away')}" for r in ws.get_all_records()}
     rows, dropped = to_rows(extracted, fixtures, posts, existing, now)
-    report = (f"{now:%d/%m %H:%M} WIB: {len(items)} posts, {len(posts)} nobar-like, {len(extracted)} read as nobar "
+    n_requests = -(-len(posts) // BATCH) if posts else 0
+    report = (f"{now:%d/%m %H:%M} WIB: {len(items)} posts, {n_nobarlike} nobar-like, {len(posts)} sent to AI "
+              f"in {n_requests} request(s), {len(extracted)} read as nobar "
               f"({'/'.join(sorted(engines)) or 'no LLM'}), {len(rows)} new "
               f"({sum(r[0] is True for r in rows)} auto-approved). Dropped: "
               + ", ".join(f"{k} {v}" for k, v in dropped.items() if v)
@@ -399,6 +487,8 @@ def main():
         logging.info(f"  + {r[1]} vs {r[2]} | {r[7]} | {r[8]} | {r[13]}")
     if dry:
         return
+    if done_urls:
+        seen_ws.append_rows([[u, now.strftime("%d/%m/%Y %H:%M")] for u in done_urls], value_input_option="RAW")
     if rows:
         first = len(ws.col_values(2)) + 1          # first empty row (column B = Home is always filled)
         ws.append_rows(rows, value_input_option="RAW")
