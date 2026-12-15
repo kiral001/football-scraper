@@ -173,13 +173,21 @@ _GEMINI_OK = None   # model that worked in this run
 
 
 def _gemini_candidates(key):
-    """Text 'flash' models this key can call, newest first (lite included)."""
+    """Stable free-tier text models first: gemini-X-flash-lite, then gemini-X-flash, newest version
+    first. Preview / experimental / special models (no free quota) only as a last resort."""
     r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
                      headers={"x-goog-api-key": key}, params={"pageSize": 200}, timeout=60)
     names = [m["name"].split("/", 1)[-1] for m in _response_json(r, "Gemini list").get("models", [])
              if "generateContent" in m.get("supportedGenerationMethods", [])]
-    flash = [n for n in names if "flash" in n and not re.search(r"image|tts|audio|live|exp", n)]
-    return sorted(flash, reverse=True) or names
+    stable = []
+    for n in names:
+        m = re.fullmatch(r"gemini-(\d+(?:\.\d+)?)-flash(-lite)?", n)
+        if m:
+            stable.append((float(m.group(1)), 1 if m.group(2) else 0, n))
+    stable = [n for _, _, n in sorted(stable, reverse=True)]
+    rest = [n for n in names if n not in stable and "flash" in n
+            and not re.search(r"image|tts|audio|live|exp|preview|omni|thinking", n)]
+    return stable + rest
 
 
 def _gemini_call(key, model, prompt):
@@ -205,7 +213,7 @@ def _gemini_llm(prompt):
             continue
         tried.add(model)
         r = _gemini_call(key, model, prompt)
-        if r.status_code in (400, 403, 404):
+        if r.status_code in (400, 403, 404, 429):   # 429 = this model's quota; others have their own
             last = f"{model} HTTP {r.status_code}: {r.text[:160]}"
             hint = re.search(r"use models/([\w.\-]+)", r.text)
             if hint:
@@ -220,15 +228,16 @@ def _gemini_llm(prompt):
 
 
 def ask_llm(prompt):
-    errors = []
+    errors = {}
     for name, fn in (("gemini", _gemini_llm), ("github", _github_llm)):
         for attempt in range(2):
             try:
                 return _json_from(fn(prompt)), name
             except Exception as e:
-                errors.append(f"{name}: {e}")
+                errors[name] = re.sub(r"\s+", " ", str(e))
                 time.sleep(5)
-    raise RuntimeError(" | ".join(errors)[:600])
+    # one short line per engine, so both reasons fit in the sheet report
+    raise RuntimeError(" || ".join(f"{k}: {v[:260]}" for k, v in errors.items()))
 
 
 def build_prompt(fixtures, posts):
@@ -384,7 +393,7 @@ def main():
               f"({'/'.join(sorted(engines)) or 'no LLM'}), {len(rows)} new "
               f"({sum(r[0] is True for r in rows)} auto-approved). Dropped: "
               + ", ".join(f"{k} {v}" for k, v in dropped.items() if v)
-              + (f" | LLM errors ({len(llm_errors)} batches): {llm_errors[0][:500]}" if llm_errors else ""))
+              + (f" | LLM errors ({len(llm_errors)} batches): {llm_errors[0][:600]}" if llm_errors else ""))
     logging.info(report)
     for r in rows:
         logging.info(f"  + {r[1]} vs {r[2]} | {r[7]} | {r[8]} | {r[13]}")
