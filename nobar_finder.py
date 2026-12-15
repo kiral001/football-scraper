@@ -40,7 +40,10 @@ GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 
 NOBAR_TAB, META_TAB = "nobar", "nobar_meta"
 HEADER = ["Approved", "Home", "Away", "Competition", "Date", "Kickoff WIB", "Open Gate WIB", "City",
-          "Venue", "Venue Type", "Address", "Organiser", "Price", "Instagram Post", "Caption", "Found At"]
+          "Venue", "Venue Type", "Address", "Organiser", "Price", "Instagram Post", "Caption", "Found At", "Status"]
+# Fully automatic: clear-cut rows are published straight away; unclear ones wait for a human.
+AUTO_APPROVE = os.environ.get("NOBAR_AUTO_APPROVE", "1") != "0"
+AUTO_OK_TYPES = {"cafe", "bar", "restaurant", "hotel", "stadium", "gor", "community"}
 
 REGION_TAGS = ["nobarjakarta", "nobarjaksel", "nobarbekasi", "nobartangerang", "nobardepok",
                "nobarbogor", "nobarbintaro", "nobarbola"]
@@ -186,7 +189,9 @@ the list, and posts that are not a nobar announcement.
 
 Return JSON: {{"items": [{{"caption": "C1", "fixture": "F2", "venue": "", "city": "", "address": "",
 "venue_type": "cafe|bar|restaurant|hotel|stadium|gor|community|mall|warkop|other", "price": "",
-"open_gate": "HH:MM or empty", "organiser": "@handle of the organiser or poster"}}]}}
+"open_gate": "HH:MM or empty", "organiser": "@handle of the organiser or poster", "confident": true}}]}}
+- confident: true ONLY if the caption clearly names the venue, clearly announces an upcoming nobar of
+  that exact fixture, and the location is clearly stated. Otherwise false.
 - city: the Indonesian city or district written in the caption or location tag (e.g. Jakarta Selatan,
   Bekasi, Tangerang, Depok, Bogor, Bintaro). Empty if not stated.
 - price: as written (e.g. "35K incl. minum", "Free", "Min. spend 50K"). Empty if not stated."""
@@ -249,10 +254,14 @@ def to_rows(items, fixtures, posts, existing, now):
             dropped["duplicate"] += 1
             continue
         existing.add(key)
-        rows.append([False, f["home"], f["away"], f["comp"], f["date"], f["time"],
+        explicit_place = in_jabodetabek(f"{city} {addr} {p['location']}")
+        auto = (AUTO_APPROVE and it.get("confident") is True and explicit_place
+                and vtype.lower() in AUTO_OK_TYPES)
+        rows.append([auto, f["home"], f["away"], f["comp"], f["date"], f["time"],
                      str(it.get("open_gate") or "")[:5], city or "Jabodetabek", venue[:80], vtype[:30], addr[:120],
                      str(it.get("organiser") or ("@" + p["owner"]))[:60], PHONE.sub("", str(it.get("price") or ""))[:80],
-                     p["url"], p["caption"][:400], now.strftime("%d/%m/%Y %H:%M")])
+                     p["url"], p["caption"][:400], now.strftime("%d/%m/%Y %H:%M"),
+                     "auto-approved" if auto else "perlu dicek"])
     return rows, dropped
 
 
@@ -260,12 +269,14 @@ def email_owner(rows, report):
     addr, pw = os.environ.get("GMAIL_ADDRESS"), os.environ.get("GMAIL_APP_PASSWORD")
     if not (addr and pw and rows):
         return
-    lines = [f"- {r[1]} vs {r[2]} ({r[4]} {r[5]}): {r[8]}, {r[7]}  {r[13]}" for r in rows]
-    body = (f"{len(rows)} nobar baru menunggu persetujuan.\n\n" + "\n".join(lines) +
-            f"\n\nCentang kolom 'Approved' di tab '{NOBAR_TAB}' supaya muncul di BallHead:\n{s.FIXTURES_SHEET_URL}"
-            f"\n\n{report}")
+    line = lambda r: f"- {r[1]} vs {r[2]} ({r[4]} {r[5]}): {r[8]}, {r[7]}  {r[13]}"
+    auto = [r for r in rows if r[0] is True]
+    review = [r for r in rows if r[0] is not True]
+    body = (f"Sudah tayang otomatis di BallHead ({len(auto)}):\n" + ("\n".join(map(line, auto)) or "-") +
+            f"\n\nPerlu dicek ({len(review)}): centang 'Approved' kalau benar:\n" + ("\n".join(map(line, review)) or "-") +
+            f"\n\nSalah? Hapus centang di tab '{NOBAR_TAB}':\n{s.FIXTURES_SHEET_URL}\n\n{report}")
     msg = MIMEText(body, "plain", "utf-8")
-    msg["Subject"], msg["From"], msg["To"] = f"⚽ BallHead: {len(rows)} nobar baru untuk disetujui", addr, addr
+    msg["Subject"], msg["From"], msg["To"] = (f"⚽ BallHead: {len(auto)} nobar tayang, {len(review)} perlu dicek", addr, addr)
     try:
         with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as srv:
             srv.starttls(); srv.login(addr, pw); srv.send_message(msg)
@@ -314,7 +325,8 @@ def main():
     existing = {f"{r.get('Instagram Post')}|{r.get('Home')}|{r.get('Away')}" for r in ws.get_all_records()}
     rows, dropped = to_rows(extracted, fixtures, posts, existing, now)
     report = (f"{now:%d/%m %H:%M} WIB: {len(items)} posts, {len(posts)} nobar-like, {len(extracted)} read as nobar "
-              f"({'/'.join(sorted(engines)) or 'no LLM'}), {len(rows)} new. Dropped: "
+              f"({'/'.join(sorted(engines)) or 'no LLM'}), {len(rows)} new "
+              f"({sum(r[0] is True for r in rows)} auto-approved). Dropped: "
               + ", ".join(f"{k} {v}" for k, v in dropped.items() if v))
     logging.info(report)
     for r in rows:
