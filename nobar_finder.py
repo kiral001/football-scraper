@@ -152,52 +152,76 @@ def _response_json(r, who):
 
 
 def _github_llm(prompt):
-    r = requests.post("https://models.github.ai/inference/chat/completions",
-                      headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-                               "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
-                      json={"model": GH_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
-                            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]},
-                      timeout=120)
-    return _response_json(r, "GitHub Models")["choices"][0]["message"]["content"]
+    body = {"model": GH_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]}
+    last = None
+    # The 2026 API reference sends a newer version header; try it first, then the classic one.
+    for version in ("2026-03-10", "2022-11-28"):
+        r = requests.post("https://models.github.ai/inference/chat/completions",
+                          headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+                                   "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": version,
+                                   "Content-Type": "application/json"},
+                          json=body, timeout=120)
+        try:
+            return _response_json(r, f"GitHub Models (api {version})")["choices"][0]["message"]["content"]
+        except (RuntimeError, KeyError, IndexError, TypeError) as e:
+            last = e
+    raise RuntimeError(str(last))
 
 
-_GEMINI_MODEL = None
+_GEMINI_OK = None   # model that worked in this run
 
 
-def _gemini_model(key):
-    """Ask Google which models this key can use; prefer the newest 'flash' text model."""
-    global _GEMINI_MODEL
-    if _GEMINI_MODEL:
-        return _GEMINI_MODEL
+def _gemini_candidates(key):
+    """Text 'flash' models this key can call, newest first (lite included)."""
     r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
                      headers={"x-goog-api-key": key}, params={"pageSize": 200}, timeout=60)
     names = [m["name"].split("/", 1)[-1] for m in _response_json(r, "Gemini list").get("models", [])
              if "generateContent" in m.get("supportedGenerationMethods", [])]
-    flash = [n for n in names if "flash" in n and not re.search(r"image|tts|audio|live|thinking|exp|preview|lite", n)]
-    pick = next((m for m in GEMINI_MODELS if m in names), None) or (sorted(flash, reverse=True) or names or [None])[0]
-    if not pick:
-        raise RuntimeError("Gemini: no usable model for this key")
-    _GEMINI_MODEL = pick
-    logging.info(f"Gemini model: {pick}")
-    return pick
+    flash = [n for n in names if "flash" in n and not re.search(r"image|tts|audio|live|exp", n)]
+    return sorted(flash, reverse=True) or names
+
+
+def _gemini_call(key, model, prompt):
+    return requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                         headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                         json={"contents": [{"parts": [{"text": SYSTEM + "\n\n" + prompt}]}],
+                               "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
+                         timeout=120)
 
 
 def _gemini_llm(prompt):
+    """Try the model that worked before, else each available flash model; follow Google's
+    'please use models/X' hint when a model is retired for new users."""
+    global _GEMINI_OK
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("no GEMINI_API_KEY")
-    model = _gemini_model(key)
-    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                      headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                      json={"contents": [{"parts": [{"text": SYSTEM + "\n\n" + prompt}]}],
-                            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
-                      timeout=120)
-    return _response_json(r, f"Gemini {model}")["candidates"][0]["content"]["parts"][0]["text"]
+    queue = [_GEMINI_OK] if _GEMINI_OK else _gemini_candidates(key)
+    tried, last = set(), ""
+    while queue:
+        model = queue.pop(0)
+        if not model or model in tried:
+            continue
+        tried.add(model)
+        r = _gemini_call(key, model, prompt)
+        if r.status_code in (400, 403, 404):
+            last = f"{model} HTTP {r.status_code}: {r.text[:160]}"
+            hint = re.search(r"use models/([\w.\-]+)", r.text)
+            if hint:
+                queue.insert(0, hint.group(1))
+            continue
+        text = _response_json(r, f"Gemini {model}")["candidates"][0]["content"]["parts"][0]["text"]
+        if _GEMINI_OK != model:
+            logging.info(f"Gemini model: {model}")
+        _GEMINI_OK = model
+        return text
+    raise RuntimeError(f"Gemini: no model worked ({len(tried)} tried); last: {last}")
 
 
 def ask_llm(prompt):
     errors = []
-    for name, fn in (("github", _github_llm), ("gemini", _gemini_llm)):
+    for name, fn in (("gemini", _gemini_llm), ("github", _github_llm)):
         for attempt in range(2):
             try:
                 return _json_from(fn(prompt)), name
