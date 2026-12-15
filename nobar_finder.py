@@ -203,11 +203,8 @@ def get_tabs(client):
     try:
         ws = sh.worksheet(NOBAR_TAB)
     except Exception:
-        ws = sh.add_worksheet(title=NOBAR_TAB, rows=1000, cols=len(HEADER))
+        ws = sh.add_worksheet(title=NOBAR_TAB, rows=2, cols=len(HEADER))
         ws.update(values=[HEADER], range_name="A1")
-        sh.batch_update({"requests": [{"setDataValidation": {
-            "range": {"sheetId": ws.id, "startRowIndex": 1, "endRowIndex": 1000, "startColumnIndex": 0, "endColumnIndex": 1},
-            "rule": {"condition": {"type": "BOOLEAN"}, "showCustomUi": True}}}]})
     try:
         meta = sh.worksheet(META_TAB)
     except Exception:
@@ -334,10 +331,27 @@ def main():
     if dry:
         return
     if rows:
+        first = len(ws.col_values(2)) + 1          # first empty row (column B = Home is always filled)
         ws.append_rows(rows, value_input_option="RAW")
+        # Checkboxes only on the rows we just added (blank pre-made checkboxes count as rows).
+        ws.spreadsheet.batch_update({"requests": [{"setDataValidation": {
+            "range": {"sheetId": ws.id, "startRowIndex": first - 1, "endRowIndex": first - 1 + len(rows),
+                      "startColumnIndex": 0, "endColumnIndex": 1},
+            "rule": {"condition": {"type": "BOOLEAN"}, "showCustomUi": True}}}]})
     meta.update(values=[[now.strftime("%d/%m/%Y %H:%M")], [report[:900]]], range_name="B1:B2")
     email_owner(rows, report)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        # Logs need a GitHub login to read; leave the reason in the sheet so it is always visible.
+        msg = f"FAILED {datetime.now(s.WIB):%d/%m %H:%M} WIB: {type(e).__name__}: {e}"
+        logging.error(msg)
+        try:
+            _, meta = get_tabs(s.get_gspread_client())
+            meta.update(values=[[msg[:900]]], range_name="B2")   # not B1: a failed run must not block retries
+        except Exception:
+            pass
+        raise
