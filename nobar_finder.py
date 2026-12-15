@@ -129,6 +129,28 @@ def recent_nobar_posts(items, now):
 
 
 # ---------------------------------------------------------------- read (LLM)
+def _json_from(text):
+    """Parse the model's answer even if it is wrapped in ```json fences or has text around it."""
+    t = (text or "").strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t, flags=re.I).strip()
+    try:
+        return json.loads(t)
+    except ValueError:
+        m = re.search(r"\{.*\}", t, re.S)
+        if m:
+            return json.loads(m.group(0))
+        raise ValueError(f"no JSON in answer: {t[:160]!r}")
+
+
+def _response_json(r, who):
+    if r.status_code >= 400:
+        raise RuntimeError(f"{who} HTTP {r.status_code}: {r.text[:200]}")
+    try:
+        return r.json()
+    except ValueError:
+        raise RuntimeError(f"{who} HTTP {r.status_code}, not JSON: {r.text[:200]!r}") from None
+
+
 def _github_llm(prompt):
     r = requests.post("https://models.github.ai/inference/chat/completions",
                       headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
@@ -136,29 +158,41 @@ def _github_llm(prompt):
                       json={"model": GH_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
                             "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]},
                       timeout=120)
-    if r.status_code >= 400:
-        raise RuntimeError(f"GitHub Models HTTP {r.status_code}: {r.text[:200]}")
-    return r.json()["choices"][0]["message"]["content"]
+    return _response_json(r, "GitHub Models")["choices"][0]["message"]["content"]
+
+
+_GEMINI_MODEL = None
+
+
+def _gemini_model(key):
+    """Ask Google which models this key can use; prefer the newest 'flash' text model."""
+    global _GEMINI_MODEL
+    if _GEMINI_MODEL:
+        return _GEMINI_MODEL
+    r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
+                     headers={"x-goog-api-key": key}, params={"pageSize": 200}, timeout=60)
+    names = [m["name"].split("/", 1)[-1] for m in _response_json(r, "Gemini list").get("models", [])
+             if "generateContent" in m.get("supportedGenerationMethods", [])]
+    flash = [n for n in names if "flash" in n and not re.search(r"image|tts|audio|live|thinking|exp|preview|lite", n)]
+    pick = next((m for m in GEMINI_MODELS if m in names), None) or (sorted(flash, reverse=True) or names or [None])[0]
+    if not pick:
+        raise RuntimeError("Gemini: no usable model for this key")
+    _GEMINI_MODEL = pick
+    logging.info(f"Gemini model: {pick}")
+    return pick
 
 
 def _gemini_llm(prompt):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("no GEMINI_API_KEY")
-    last = ""
-    for model in GEMINI_MODELS:
-        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                          headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                          json={"contents": [{"parts": [{"text": SYSTEM + "\n\n" + prompt}]}],
-                                "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
-                          timeout=120)
-        if r.status_code == 404:
-            last = f"{model} not found"
-            continue
-        if r.status_code >= 400:
-            raise RuntimeError(f"Gemini HTTP {r.status_code}: {r.text[:200]}")
-        return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-    raise RuntimeError(f"Gemini: {last}")
+    model = _gemini_model(key)
+    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                      headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                      json={"contents": [{"parts": [{"text": SYSTEM + "\n\n" + prompt}]}],
+                            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
+                      timeout=120)
+    return _response_json(r, f"Gemini {model}")["candidates"][0]["content"]["parts"][0]["text"]
 
 
 def ask_llm(prompt):
@@ -166,7 +200,7 @@ def ask_llm(prompt):
     for name, fn in (("github", _github_llm), ("gemini", _gemini_llm)):
         for attempt in range(2):
             try:
-                return json.loads(fn(prompt)), name
+                return _json_from(fn(prompt)), name
             except Exception as e:
                 errors.append(f"{name}: {e}")
                 time.sleep(5)
