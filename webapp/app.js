@@ -141,6 +141,16 @@
         }
       }
     } catch {}
+    // When the automatic finder last checked Instagram (nobar_meta!B1, e.g. "15/12/2026 14:43").
+    try {
+      if (CFG.NOBAR_META_CSV) {
+        const res = await fetch(CFG.NOBAR_META_CSV, { cache: "no-store" });
+        if (res.ok) {
+          const last = parseCSV(await res.text()).find((r) => /last run/i.test(r[0] || ""));
+          if (last && /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test((last[1] || "").trim())) nobarUpdated = last[1].trim();
+        }
+      }
+    } catch {}
     const seen = new Set();
     nobar = list.map((e) => ({ ...e, at: kickoff(e.date, e.kickoff) }))
       .filter((e) => e.at && e.at.getTime() > cutoff && e.venue)
@@ -259,7 +269,7 @@
       }
       box.innerHTML = html;
     }
-    $("nobarUpdated").textContent = nobarUpdated ? `Diperbarui ${nobarUpdated} WIB` : "";
+    $("nobarUpdated").textContent = nobarUpdated ? `Dicek otomatis dari Instagram: ${nobarUpdated} WIB · tiap Selasa & Jumat` : "";
     const c = $("nobarCount");
     c.hidden = !nobar.length; c.textContent = nobar.length;
   }

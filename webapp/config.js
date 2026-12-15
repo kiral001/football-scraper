@@ -21,6 +21,10 @@ window.KICKOFF_CONFIG = {
   NOBAR_CSV:
     "https://docs.google.com/spreadsheets/d/1BhPU_hskjdgmuSHBcmoPhGxtUscpRLCRed_DITIIOq4/gviz/tq?tqx=out:csv&headers=1&sheet=nobar",
 
+  // The finder's run log (shows "last checked" in the Nobar tab).
+  NOBAR_META_CSV:
+    "https://docs.google.com/spreadsheets/d/1BhPU_hskjdgmuSHBcmoPhGxtUscpRLCRed_DITIIOq4/gviz/tq?tqx=out:csv&headers=0&sheet=nobar_meta",
+
   // Fixtures written by scraper.py (sheet is "anyone with the link can view").
   FIXTURES_CSV:
     "https://docs.google.com/spreadsheets/d/1BhPU_hskjdgmuSHBcmoPhGxtUscpRLCRed_DITIIOq4/gviz/tq?tqx=out:csv&sheet=Sheet1",

@@ -1,5 +1,5 @@
 // Service worker: runs in the background, even when the app is closed.
-const CACHE = "ballhead-v4";
+const CACHE = "ballhead-v5";
 const SHELL = ["./", "index.html", "app.js", "config.js", "manifest.webmanifest",
                "icon-192.png", "badge-96.png", "mascot.svg"];
 
