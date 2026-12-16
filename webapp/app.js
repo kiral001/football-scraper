@@ -10,7 +10,7 @@
   let prefs = Object.assign({ big: false, nobar: true }, load("kickoff.prefs", {}));
   let city = load("kickoff.city", "");
   let filter = load("kickoff.filter", "big");
-  let view = "jadwal";
+  let view = "big";
   let nobarMatch = null;               // when opened from a match card
   let fixtures = [], logos = {}, nobar = [], nobarUpdated = "";
 
@@ -136,7 +136,8 @@
             if (!/^true$/i.test(g(r, "Approved"))) continue;
             list.push({ home: g(r, "Home"), away: g(r, "Away"), date: g(r, "Date"), kickoff: g(r, "Kickoff WIB"),
                         open: g(r, "Open Gate WIB"), city: g(r, "City"), venue: g(r, "Venue"), type: g(r, "Venue Type"),
-                        address: g(r, "Address"), organiser: g(r, "Organiser"), price: g(r, "Price"), post: g(r, "Instagram Post") });
+                        address: g(r, "Address"), organiser: g(r, "Organiser"), price: g(r, "Price"), post: g(r, "Instagram Post"),
+                        lat: g(r, "Lat"), lng: g(r, "Lng"), geo: g(r, "Geo") });
           }
         }
       }
@@ -203,28 +204,60 @@
       box.innerHTML = `<p class="empty"><b>${msg[0]}</b>${msg[1]}</p>`;
       return;
     }
+    box.innerHTML = matchList(list);
+  }
+
+  // One match card, shared by the Big Match and Jadwal tabs.
+  function matchCard(m) {
+    const s = slot(m.at), n = nobarFor(m).length, tv = (CFG.BROADCASTERS || {})[m.comp];
+    const tags = [
+      m.big ? '<span class="tag big">🔥 Big Match</span>' : "",
+      s.key === "night" && worthIt(m) ? `<span class="tag night">${s.label}</span>` : "",
+      tv ? `<span class="tag tv">📺 ${esc(tv)}</span>` : "",
+      n ? `<button class="tag nb" data-nobar="${esc(matchKey(m.home, m.away))}">📍 ${n} nobar</button>` : "",
+    ].join("");
+    return `<div class="match ${m.big ? "big" : ""}">
+      <div class="row">
+        <div class="team ${isMine(m.home) ? "mine" : ""}">${logoHtml(m.home)}<span class="n">${esc(m.home)}</span></div>
+        <div class="mid"><div class="t">${wibTime(m.at)}</div><div class="c">${esc(compLabel(m.comp))}</div></div>
+        <div class="team away ${isMine(m.away) ? "mine" : ""}">${logoHtml(m.away)}<span class="n">${esc(m.away)}</span></div>
+      </div>
+      ${tags ? `<div class="tags">${tags}</div>` : ""}
+    </div>`;
+  }
+  function matchList(list) {
     let html = "", last = "";
     for (const m of list) {
       const k = wibKey(m.at);
       if (k !== last) { last = k; html += `<div class="day">${esc(dayLabel(m.at))}</div>`; }
-      const s = slot(m.at), n = nobarFor(m).length, tv = (CFG.BROADCASTERS || {})[m.comp];
-      const tags = [
-        m.big ? '<span class="tag big">🔥 Big Match</span>' : "",
-        s.key === "night" && worthIt(m) ? `<span class="tag night">${s.label}</span>` : "",
-        tv ? `<span class="tag tv">📺 ${esc(tv)}</span>` : "",
-        n ? `<button class="tag nb" data-nobar="${esc(matchKey(m.home, m.away))}">📍 ${n} nobar</button>` : "",
-      ].join("");
-      html += `<div class="match ${m.big ? "big" : ""}">
-        <div class="row">
-          <div class="team ${isMine(m.home) ? "mine" : ""}">${logoHtml(m.home)}<span class="n">${esc(m.home)}</span></div>
-          <div class="mid"><div class="t">${wibTime(m.at)}</div><div class="c">${esc(m.comp)}</div></div>
-          <div class="team away ${isMine(m.away) ? "mine" : ""}">${logoHtml(m.away)}<span class="n">${esc(m.away)}</span></div>
-        </div>
-        ${tags ? `<div class="tags">${tags}</div>` : ""}
-      </div>`;
+      html += matchCard(m);
     }
-    box.innerHTML = html;
+    return html;
   }
+
+  // ---------- JADWAL: every scraped match, filter by league ----------
+  const COMP_ORDER = ["EPL", "UCL", "UEL", "UECL", "Laliga", "Serie A", "Fa Cup"];
+  const COMP_LABEL = { EPL: "Premier League", UCL: "Liga Champions", UEL: "Liga Europa", UECL: "Conference League",
+                       Laliga: "LaLiga", "Serie A": "Serie A", "Fa Cup": "FA Cup" };
+  const COMP_SHORT = { EPL: "EPL", UCL: "UCL", UEL: "UEL", UECL: "UECL", Laliga: "LaLiga", "Serie A": "Serie A", "Fa Cup": "FA Cup" };
+  const compLabel = (c) => COMP_SHORT[c] || c;
+  let league = load("kickoff.league", "all");
+  function renderSchedule() {
+    const present = [...new Set(fixtures.map((m) => m.comp))]
+      .sort((a, b) => (COMP_ORDER.indexOf(a) + 1 || 99) - (COMP_ORDER.indexOf(b) + 1 || 99));
+    if (league !== "all" && !present.includes(league)) league = "all";
+    $("leagueFilters").innerHTML = [`<button class="pill" data-league="all" aria-pressed="${league === "all"}">Semua liga</button>`]
+      .concat(present.map((c) => `<button class="pill" data-league="${esc(c)}" aria-pressed="${c === league}">${esc(compLabel(c))}</button>`)).join("");
+    const list = league === "all" ? fixtures : fixtures.filter((m) => m.comp === league);
+    $("scheduleTitle").textContent = league === "all" ? "Semua jadwal" : (COMP_LABEL[league] || league);
+    $("scheduleCount").textContent = list.length ? `${list.length} laga` : "";
+    $("allMatches").innerHTML = list.length ? matchList(list.slice(0, 200))
+      : `<p class="empty"><b>Belum ada jadwal</b>Jadwal diperbarui tiap hari.</p>`;
+  }
+  $("leagueFilters").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-league]"); if (!b) return;
+    league = b.dataset.league; save("kickoff.league", league); renderSchedule();
+  });
 
   document.querySelectorAll(".pill[data-filter]").forEach((b) => b.addEventListener("click", () => {
     filter = b.dataset.filter; save("kickoff.filter", filter); renderMatches();
@@ -244,6 +277,10 @@
 
     let list = nobar.filter((e) => !city || e.city === city);
     if (nobarMatch) list = list.filter((e) => matchKey(e.home, e.away) === nobarMatch);
+    // Live distance (computed on the phone; the location never leaves it).
+    for (const e of list) e.km = userPos && e.lat && e.lng ? distanceKm(userPos, e) : null;
+    if (userPos) list = [...list].sort((a, b) => (a.km ?? 1e9) - (b.km ?? 1e9) || a.at - b.at);
+    renderNearBar();
     const box = $("nobarList");
     if (!list.length) {
       box.innerHTML = `<p class="empty"><b>Belum ada nobar${city ? " di " + esc(city) : ""}</b>Info nobar biasanya muncul 1–3 hari sebelum laga. Cek lagi nanti ya.</p>`;
@@ -251,12 +288,14 @@
       let html = "", last = "";
       for (const e of list) {
         const k = matchKey(e.home, e.away) + e.date;
-        if (k !== last) {
+        if (!userPos && k !== last) {      // grouped by match; flat "nearest first" when sorting by distance
           last = k;
           html += `<div class="day">${esc(e.home)} vs ${esc(e.away)} · ${esc(dayLabel(e.at))}, ${esc(e.kickoff)}</div>`;
         }
+        const dist = e.km == null ? "" : `<span class="tag km">📍 ± ${fmtKm(e.km)}${e.geo === "area" ? " · perkiraan area" : ""}</span>`;
         html += `<article class="nobar">
-          <div class="venue">${esc(e.venue)}</div>
+          ${userPos ? `<div class="vs">${esc(e.home)} vs ${esc(e.away)} · ${esc(dayLabel(e.at))}, ${esc(e.kickoff)}</div>` : ""}
+          <div class="venue">${esc(e.venue)} ${dist}</div>
           <div class="where">${esc(e.city)}${e.address ? " · " + esc(e.address) : ""}</div>
           <dl class="facts">
             ${e.open ? `<dt>Buka</dt><dd>${esc(e.open)} WIB · KO ${esc(e.kickoff)}</dd>` : `<dt>Kick-off</dt><dd>${esc(e.kickoff)} WIB</dd>`}
@@ -264,7 +303,10 @@
             ${e.type ? `<dt>Tempat</dt><dd>${esc(e.type)}</dd>` : ""}
             ${e.organiser ? `<dt>Oleh</dt><dd>${esc(e.organiser)}</dd>` : ""}
           </dl>
-          ${/^https:\/\/www\.instagram\.com\//.test(e.post) ? `<a class="link-btn" href="${esc(e.post)}" target="_blank" rel="noopener">Lihat info &amp; reservasi ↗</a>` : ""}
+          <div class="btn-links">
+            <a class="link-btn" href="${esc(routeUrl(e))}" target="_blank" rel="noopener">Rute 🧭</a>
+            ${/^https:\/\/www\.instagram\.com\//.test(e.post) ? `<a class="link-btn" href="${esc(e.post)}" target="_blank" rel="noopener">Info &amp; reservasi ↗</a>` : ""}
+          </div>
         </article>`;
       }
       box.innerHTML = html;
@@ -273,6 +315,50 @@
     const c = $("nobarCount");
     c.hidden = !nobar.length; c.textContent = nobar.length;
   }
+
+  // ---------- distance to nobar ----------
+  let userPos = null, watchId = null;
+  function distanceKm(a, e) {                       // haversine, straight line
+    const R = 6371, rad = (x) => (x * Math.PI) / 180;
+    const dLat = rad(+e.lat - a.lat), dLng = rad(+e.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(+e.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const fmtKm = (km) => (km < 1 ? `${Math.max(100, Math.round(km * 10) * 100)} m` : `${km < 10 ? km.toFixed(1).replace(".", ",") : Math.round(km)} km`);
+  function routeUrl(e) {                            // Google Maps directions: free link, no API
+    const dest = e.lat && e.lng ? `${e.lat},${e.lng}` : [e.venue, e.address, e.city].filter(Boolean).join(", ");
+    return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(dest);
+  }
+  function renderNearBar() {
+    const btn = $("nearBtn"), st = $("nearStatus");
+    if (!("geolocation" in navigator)) { btn.hidden = true; return; }
+    btn.textContent = userPos ? "✕ Urutan normal" : "📍 Urutkan dari terdekat";
+    btn.setAttribute("aria-pressed", !!userPos);
+    if (userPos) {
+      const withCoords = nobar.filter((e) => e.lat && e.lng).length;
+      st.textContent = withCoords ? "Jarak garis lurus dari lokasimu sekarang · diperbarui saat kamu bergerak"
+        : "Lokasi venue belum tersedia; pakai tombol Rute untuk arah.";
+    }
+  }
+  $("nearBtn").addEventListener("click", () => {
+    if (userPos || watchId !== null) {                // turn off
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null; userPos = null; $("nearStatus").textContent = ""; renderNobar(); return;
+    }
+    $("nearStatus").textContent = "Mencari lokasimu…";
+    watchId = navigator.geolocation.watchPosition(
+      (p) => { userPos = { lat: p.coords.latitude, lng: p.coords.longitude }; renderNobar(); },
+      (err) => {
+        if (err.code === 1 || !userPos) {         // denied, or never got a fix: stop
+          navigator.geolocation.clearWatch(watchId); watchId = null; userPos = null;
+          $("nearStatus").textContent = err.code === 1 ? "Izin lokasi ditolak. Aktifkan di pengaturan browser untuk melihat jarak."
+            : "Lokasi tidak bisa didapat. Coba lagi sebentar.";
+          renderNobar();
+        }
+        // A brief GPS blip while we already have a position: keep the last one, keep watching.
+      },
+      { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 });
+  });
 
   $("cityFilters").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -323,7 +409,7 @@
   // ---------- views ----------
   function show(v) {
     view = v;
-    for (const name of ["jadwal", "nobar", "klub"]) $("view-" + name).hidden = name !== v;
+    for (const name of ["big", "jadwal", "nobar", "klub"]) $("view-" + name).hidden = name !== v;
     document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.view === v));
     if (v === "nobar") renderNobar();
     window.scrollTo({ top: 0 });
@@ -335,7 +421,7 @@
   $("bellBtn").addEventListener("click", () => show("klub"));
 
   function renderAll() {
-    renderHero(); renderMatches(); renderChips(); renderResults(); renderNobar(); renderPrefs();
+    renderHero(); renderMatches(); renderSchedule(); renderChips(); renderResults(); renderNobar(); renderPrefs();
     if (reg) renderStatus();
   }
 

@@ -40,7 +40,8 @@ GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 
 NOBAR_TAB, META_TAB = "nobar", "nobar_meta"
 HEADER = ["Approved", "Home", "Away", "Competition", "Date", "Kickoff WIB", "Open Gate WIB", "City",
-          "Venue", "Venue Type", "Address", "Organiser", "Price", "Instagram Post", "Caption", "Found At", "Status"]
+          "Venue", "Venue Type", "Address", "Organiser", "Price", "Instagram Post", "Caption", "Found At", "Status",
+          "Lat", "Lng", "Geo"]   # Geo = how precise Lat/Lng is: venue / street / area
 # Fully automatic: clear-cut rows are published straight away; unclear ones wait for a human.
 AUTO_APPROVE = os.environ.get("NOBAR_AUTO_APPROVE", "1") != "0"
 AUTO_OK_TYPES = {"cafe", "bar", "restaurant", "hotel", "stadium", "gor", "community"}
@@ -339,6 +340,81 @@ def get_tabs(client):
     return ws, meta
 
 
+# ---------------------------------------------------------------- venue coordinates (free)
+# OpenStreetMap Nominatim, limited to a box around Jabodetabek. Usage policy: at most
+# 1 request/second and an identifying User-Agent (no personal data in it).
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+JABO_VIEWBOX = "106.40,-5.95,107.30,-6.80"
+UA = {"User-Agent": "BallHead-nobar-finder/1.0 (+https://github.com/kiral001/football-scraper)"}
+
+
+def _clean_addr(a):
+    a = re.sub(r"\b(no|nomor)\.?\s*\d+\w*", " ", a, flags=re.I)        # house numbers confuse the search
+    a = re.sub(r"\bjl\.?\s*", "Jalan ", a, flags=re.I)
+    a = re.sub(r"\b(RT|RW)\.?\s*\d+(/\d+)?", " ", a, flags=re.I)
+    return re.sub(r"\s+", " ", a).strip(" ,.-")
+
+
+def _nominatim(q):
+    try:
+        r = requests.get(NOMINATIM, headers=UA, timeout=30, params={
+            "q": q, "format": "json", "limit": 1, "countrycodes": "id", "viewbox": JABO_VIEWBOX, "bounded": 1})
+        hits = r.json() if r.ok else []
+    except (requests.RequestException, ValueError):
+        hits = []
+    time.sleep(1.1)   # Nominatim policy: max 1 request per second
+    return (f"{float(hits[0]['lat']):.5f}", f"{float(hits[0]['lon']):.5f}") if hits else None
+
+
+def geocode(venue, address="", city=""):
+    """-> (lat, lng, precision). Small cafes are often missing from OpenStreetMap, but streets
+    and districts are there: try the venue, then its street, then its area."""
+    city = "" if city == "Jabodetabek" else city
+    addr = _clean_addr(address)
+    area = city or next(iter(JAB_WORD.findall(address)), "")
+    steps = [("venue", ", ".join(x for x in (venue, city) if x)),
+             ("street", ", ".join(x for x in (addr, city) if x) if addr else ""),
+             ("area", f"{area}, Indonesia" if area else "")]
+    for precision, q in steps:
+        if q:
+            hit = _nominatim(q)
+            if hit:
+                return hit[0], hit[1], precision
+    return "", "", ""
+
+
+def _col(n):
+    out = ""
+    while n:
+        n, rem = divmod(n - 1, 26)
+        out = chr(65 + rem) + out
+    return out
+
+
+def ensure_header(ws):
+    """Tabs made before Lat/Lng existed get the new columns."""
+    if ws.row_values(1)[:len(HEADER)] != HEADER:
+        if ws.col_count < len(HEADER):
+            ws.add_cols(len(HEADER) - ws.col_count)
+        ws.update(values=[HEADER], range_name="A1")
+
+
+def backfill_coords(ws, limit=15):
+    """Look up coordinates for earlier rows that have none (a few per run)."""
+    c = HEADER.index("Lat") + 1
+    n = 0
+    for i, r in enumerate(ws.get_all_records(), start=2):
+        if n >= limit:
+            break
+        if not r.get("Venue") or str(r.get("Lat") or "").strip():
+            continue
+        lat, lng, geo = geocode(str(r["Venue"]), str(r.get("Address") or ""), str(r.get("City") or ""))
+        n += 1
+        if lat:
+            ws.update(values=[[lat, lng, geo]], range_name=f"{_col(c)}{i}:{_col(c + 2)}{i}", value_input_option="RAW")
+    return n
+
+
 SEEN_TAB = "nobar_seen"
 
 
@@ -398,7 +474,7 @@ def to_rows(items, fixtures, posts, existing, now):
                      str(it.get("open_gate") or "")[:5], city or "Jabodetabek", venue[:80], vtype[:30], addr[:120],
                      str(it.get("organiser") or ("@" + p["owner"]))[:60], PHONE.sub("", str(it.get("price") or ""))[:80],
                      p["url"], p["caption"][:400], now.strftime("%d/%m/%Y %H:%M"),
-                     "auto-approved" if auto else "perlu dicek"])
+                     "auto-approved" if auto else "perlu dicek", "", "", ""])   # Lat/Lng/Geo filled in main()
     return rows, dropped
 
 
@@ -427,6 +503,7 @@ def main():
     dry = bool(os.environ.get("DRY_RUN"))
     client = s.get_gspread_client()
     ws, meta = get_tabs(client)
+    ensure_header(ws)
     if not os.environ.get("FORCE") and ran_recently(meta, now):
         logging.info("Already ran in the last 20 h; skipping (set FORCE=1 to run anyway).")
         return
@@ -489,6 +566,8 @@ def main():
         return
     if done_urls:
         seen_ws.append_rows([[u, now.strftime("%d/%m/%Y %H:%M")] for u in done_urls], value_input_option="RAW")
+    for r in rows:   # map coordinates for the distance feature (free, OpenStreetMap)
+        r[17], r[18], r[19] = geocode(r[8], r[10], r[7])
     if rows:
         first = len(ws.col_values(2)) + 1          # first empty row (column B = Home is always filled)
         ws.append_rows(rows, value_input_option="RAW")
@@ -497,6 +576,9 @@ def main():
             "range": {"sheetId": ws.id, "startRowIndex": first - 1, "endRowIndex": first - 1 + len(rows),
                       "startColumnIndex": 0, "endColumnIndex": 1},
             "rule": {"condition": {"type": "BOOLEAN"}, "showCustomUi": True}}}]})
+    filled = backfill_coords(ws)   # older rows without coordinates (e.g. found before this feature)
+    if filled:
+        report += f" | coords looked up for {filled} older row(s)"
     meta.update(values=[[now.strftime("%d/%m/%Y %H:%M")], [report[:900]]], range_name="B1:B2")
     email_owner(rows, report)
 

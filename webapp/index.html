@@ -151,7 +151,12 @@
     /* bottom nav */
     nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: color-mix(in srgb, var(--surface) 92%, transparent);
                backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-    nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--nav-h); }
+    nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--nav-h); }
+    .near { margin: 0 0 12px; }
+    .near .sub { margin: 8px 4px 0; font-size: 12.5px; }
+    .near .sub:empty { display: none; }
+    .btn-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag.km { background: var(--accent-soft); color: var(--accent); font-size: 11px; vertical-align: 2px; margin-left: 4px; }
     nav.tabs button { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 600; cursor: pointer; position: relative; }
     nav.tabs button svg { width: 22px; height: 22px; }
     nav.tabs button[aria-selected=true] { color: var(--accent); }
@@ -305,8 +310,8 @@
       </button>
     </header>
 
-    <!-- ===================== JADWAL ===================== -->
-    <main id="view-jadwal">
+    <!-- ===================== BIG MATCH (home) ===================== -->
+    <main id="view-big">
       <section class="card hero" id="hero" hidden></section>
       <div class="filters" role="group" aria-label="Filter jadwal">
         <button class="pill" data-filter="big" aria-pressed="true">🔥 Big Match</button>
@@ -317,11 +322,25 @@
       <div id="matches"><p class="empty">Memuat jadwal…</p></div>
     </main>
 
+    <!-- ===================== JADWAL (all matches) ===================== -->
+    <main id="view-jadwal" hidden>
+      <div class="card">
+        <h2 id="scheduleTitle">Semua jadwal</h2>
+        <p class="sub" style="margin:0"><span id="scheduleCount"></span> · Jam dalam WIB, diperbarui tiap hari.</p>
+      </div>
+      <div class="filters" id="leagueFilters" role="group" aria-label="Pilih liga"></div>
+      <div id="allMatches"><p class="empty">Memuat jadwal…</p></div>
+    </main>
+
     <!-- ===================== NOBAR ===================== -->
     <main id="view-nobar" hidden>
       <div class="card">
         <h2>📍 Nobar se-Jabodetabek</h2>
         <p class="sub" style="margin:0">Nonton bareng dari klub suporter dan kafe, dikurasi dari Instagram. Tanpa mal &amp; warkop.</p>
+      </div>
+      <div class="near">
+        <button class="btn ghost" id="nearBtn" aria-pressed="false">📍 Urutkan dari terdekat</button>
+        <p class="sub" id="nearStatus" aria-live="polite"></p>
       </div>
       <div class="filters" id="cityFilters" role="group" aria-label="Pilih kota"></div>
       <div id="nobarList"></div>
@@ -377,7 +396,11 @@
 
   <nav class="tabs" aria-label="Menu utama">
     <div class="in" role="tablist">
-      <button role="tab" data-view="jadwal" aria-selected="true">
+      <button role="tab" data-view="big" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5.5 1-8.5Z"/></svg>
+        Big Match
+      </button>
+      <button role="tab" data-view="jadwal" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
         Jadwal
       </button>
