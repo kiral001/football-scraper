@@ -449,7 +449,9 @@ def to_rows(items, fixtures, posts, existing, now):
         if not f or not p:
             dropped["no match"] += 1
             continue
-        venue = str(it.get("venue") or "").strip()
+        # strip labels the AI/code sometimes copies along ("Tempat: Sejati Coffee", "📍 Venue - X")
+        venue = re.sub(r"^[\W_]*(tempat|venue|lokasi|location|place|at|di)\s*[:：\-]\s*", "",
+                       str(it.get("venue") or "").strip(), flags=re.I).strip(" :-·|")
         if not venue:
             dropped["no venue"] += 1
             continue

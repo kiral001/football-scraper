@@ -44,4 +44,5 @@ jobs:
           GOOGLE_CREDS: ${{ secrets.GOOGLE_CREDS }}
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          FORCE: ${{ github.event_name == 'schedule' && '' || (inputs.force || '1') }}
+          # Scheduled runs: once a day at most (the backups skip). Manual/push runs: always.
+          FORCE: ${{ github.event_name != 'schedule' && (inputs.force || '1') || '' }}
